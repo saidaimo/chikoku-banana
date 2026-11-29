@@ -2137,7 +2137,7 @@ async function openMorningSetupIfNeeded(){
 }
 
 function clearFreshAccountLocalData(){
- ['chikokuBananaProfile','chikokuBananaAttendanceStatuses','chikokuBananaAttendanceTimes','chikokuBananaHolidays','chikokuBananaIdentity_v2'].forEach(key=>localStorage.removeItem(key));
+ ['chikokuBananaProfile','chikokuBananaAttendanceStatuses','chikokuBananaAttendanceTimes','chikokuBananaHolidays','chikokuBananaIdentity_v2',identityKey].forEach(key=>localStorage.removeItem(key));
  attendanceStatusLoadedFromServer=false;
 }
 async function finishGoogleAuthentication(user){
@@ -2167,16 +2167,40 @@ async function googleSignIn(){
  finally{if(button){button.disabled=false;button.textContent='Googleでログイン';}}
 }
 async function restoreSavedSession(){
- startJstClock();profile=null;localStorage.removeItem('chikokuBananaProfile');
- // 旧ユーザー名・パスワード方式の端末セッションは引き継がず、Google認証を必須にする。
- localStorage.removeItem('chikokuBananaIdentity_v2');localStorage.removeItem(identityKey);
+ startJstClock();profile=null;
+ // 保存済みのサーバー認証情報は消さず、FirebaseのGoogleアカウントと照合して復元する。
+ // これによりページを開くたびにgoogleLogin（トークン更新・ロック取得）を実行しない。
+ localStorage.removeItem('chikokuBananaIdentity_v2');
  readSavedSchoolOptions();
  try{
   await window.chikokuFirebase.ready;
   await window.chikokuFirebase.redirectResult();
   const user=window.chikokuFirebase.currentUser();
-  if(user){await finishGoogleAuthentication(user);return;}
-  clearFreshAccountLocalData();showScreen('start');
+  if(!user){showScreen('start');return;}
+
+  const savedIdentity=getIdentity();
+  if(savedIdentity&&savedIdentity.ownerId&&savedIdentity.token){
+   try{
+    setGoogleMessage('保存済みアカウントを確認中…');
+    const idToken=await user.getIdToken();
+    const restored=await gasRequest('restoreGoogleSession',{idToken});
+    if(!restored||!restored.found||!restored.profile)throw new Error('保存済みアカウントを復元できませんでした。');
+    localStorage.setItem(identityKey,JSON.stringify(restored.identity||savedIdentity));
+    profile={...restored.profile};persist();applyTheme();refreshProfile();showScreen('home');
+    refreshNotificationBadge(false);
+    mergeAttendanceStatuses((restored.attendance&&typeof restored.attendance==='object')?restored.attendance:{});
+    mergeAttendanceTimes(restored.attendanceTimes||{});
+    attendanceStatusLoadedFromServer=true;
+    localStorage.setItem('chikokuBananaHolidays',JSON.stringify(Array.isArray(restored.holidays)?restored.holidays:[]));
+    renderCalendar();updateAttendanceButton();
+    setTimeout(openMorningSetupIfNeeded,250);
+    return;
+   }catch(restoreError){
+    // 保存トークンが無効・別アカウントの場合だけ、通常のGoogleログインへ戻す。
+    console.warn('保存済みセッション復元:',restoreError.message);
+   }
+  }
+  await finishGoogleAuthentication(user);
  }catch(error){console.error('Googleログイン確認:',error);setGoogleMessage('Google認証を確認できませんでした。ページを再読み込みしてください。');showScreen('start');}
 }
 window.addEventListener('load',restoreSavedSession);
