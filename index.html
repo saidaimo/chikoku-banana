@@ -228,9 +228,6 @@ input::placeholder{color:var(--muted)}
 #calendar .calendar-grid+div{margin-top:12px!important}
 .modal{z-index:9999}
 .modal-card input{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:#fffdf5;color:#111!important;-webkit-text-fill-color:#111;opacity:1;user-select:text;-webkit-user-select:text;pointer-events:auto}
-#attendanceCodeInput{background:#fff!important;color:#111!important;-webkit-text-fill-color:#111!important;caret-color:#111;position:relative;z-index:10001}
-#attendanceCodeInput::placeholder{color:#777;opacity:1}
-#attendanceCodeInput:focus{outline:2px solid var(--accent);outline-offset:1px}
 button{touch-action:manipulation;cursor:pointer}
 button:disabled{opacity:.55;cursor:not-allowed}
 
@@ -648,7 +645,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
   <div class="encourage">
     <div>今日もがんばろう！</div>
     <div style="font-size:13px;font-weight:500;color:var(--muted);margin-top:4px">出席してバナナをゲットしよう</div>
-    <button id="attendanceOpenButton" class="primary yellow" style="margin-top:12px;box-shadow:none;filter:none" onclick="attendance()">📷 QRで出席する（コード入力も可）</button>
+    <button id="attendanceOpenButton" class="primary yellow" style="margin-top:12px;box-shadow:none;filter:none" onclick="attendance()">📷 QRコードで出席する</button>
     <div style="font-size:12px;margin-top:9px">今日の報酬：🍌 +1 ／ 5日連続ごとに 🍌 +3</div>
   </div>
 
@@ -807,7 +804,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
   <button class="primary" id="feedbackSubmitButton" type="button" onclick="submitFeedback()">送信する</button>
  </div>
 </div>
-<div class="modal" id="attendanceModal" onclick="if(event.target===this)closeAttendanceModal()"><div class="modal-card"><div class="modal-title">📷 QR出席・コード入力 <button class="close" type="button" onclick="closeAttendanceModal()">×</button></div><p class="hint" style="margin:0 0 12px">学校のQRコードを読み取るか、6桁の出席コードを入力してね。どちらも1日1回までだよ。</p><button class="primary yellow" id="startQrScannerButton" type="button" onclick="startAttendanceQrScanner()" style="width:100%;margin-bottom:10px">📷 アプリ内カメラでQRを読み取る</button><div id="qrScannerPanel" style="display:none;margin:0 0 12px"><video id="attendanceQrVideo" playsinline muted autoplay style="display:block;width:100%;max-height:42vh;object-fit:cover;background:#111;border-radius:14px"></video><div id="qrScannerStatus" class="hint" role="status" style="margin:8px 0">カメラを起動しています…</div><button type="button" class="secondary" onclick="stopAttendanceQrScanner()" style="width:100%;min-height:42px">カメラを閉じる</button></div><input id="attendanceCodeInput" type="text" autocomplete="off" placeholder="6桁の出席コード" style="width:100%;box-sizing:border-box;margin-bottom:12px"><div id="attendanceMessage" class="hint" style="margin-bottom:10px"></div><button class="primary yellow" id="attendanceCodeSubmitButton" type="button" onclick="submitAttendanceCode()">出席する</button></div></div>
+<div class="modal" id="attendanceModal" onclick="if(event.target===this)closeAttendanceModal()"><div class="modal-card"><div class="modal-title">📷 QRコードで出席 <button class="close" type="button" onclick="closeAttendanceModal()">×</button></div><p class="hint" style="margin:0 0 12px">学校の画面に表示されたQRコードをカメラで読み取ってね。出席は1日1回までだよ。</p><button class="primary yellow" id="startQrScannerButton" type="button" style="width:100%;margin-bottom:10px">📷 カメラを起動してQRを読み取る</button><div id="qrScannerPanel" style="display:none;margin:0 0 12px"><video id="attendanceQrVideo" playsinline muted autoplay style="display:block;width:100%;max-height:42vh;object-fit:cover;background:#111;border-radius:14px"></video><div id="qrScannerStatus" class="hint" role="status" style="margin:8px 0">カメラを起動しています…</div><button type="button" class="secondary" onclick="stopAttendanceQrScanner()" style="width:100%;min-height:42px">カメラを閉じる</button></div><div id="attendanceMessage" class="hint" style="margin-bottom:10px"></div></div></div>
 <div class="modal stopwatch-modal" id="stopwatchChallengeModal" onclick="if(event.target===this)closeStopwatchChallenge()">
  <div class="modal-card">
   <div style="display:flex;justify-content:flex-end"><button class="close" type="button" aria-label="閉じる" onclick="closeStopwatchChallenge()">×</button></div>
@@ -1107,7 +1104,7 @@ async function loadNotifications(){
 
 const appTourSteps=[
  {selector:'#home .profile-top',title:'プロフィール',copy:'ここでアイコン・ユーザー名と、連続登校日数や所持バナナを確認できるよ。'},
- {selector:'#attendanceOpenButton',title:'QR出席・コード入力',copy:'学校のQRをスマホのカメラで読み取ると自動で出席できるよ。QRが使えないときはコード入力もできるよ。'},
+ {selector:'#attendanceOpenButton',title:'QRコードで出席',copy:'学校の画面に表示されたQRコードをスマホのカメラで読み取って出席しよう。'},
  {selector:'#home .grid-actions button:nth-child(1)',title:'ショップ',copy:'集めたバナナを使ってテーマなどを確認できるよ。'},
  {selector:'#home .grid-actions button:nth-child(2)',title:'クーポン',copy:'利用できるクーポンがあるときは、ここから確認できるよ。'},
  {selector:'#home .grid-actions button:nth-child(3)',title:'ランキング',copy:'自分やフレンドのバナナ数を比べられるよ。'},
@@ -1421,7 +1418,7 @@ function randomFriendCode(){
 // 新規アカウント作成時だけ表示する操作ガイド。完了状態はアカウントごとに端末へ保存。
 const onboardingSteps=[
  {emoji:'🍌',title:'遅刻バナナへようこそ！',text:'毎日の登校を記録して、バナナを集めるアプリだよ。\nまずは基本の使い方を紹介するね。'},
- {emoji:'⏰',title:'① 出席する',text:'ホーム画面の「出席コードを入力」から、その日の出席コードを入力しよう。\n8:25より前なら「登校」、8:25以降なら「遅刻」として記録されるよ。出席コードの入力は1日1回まで！'},
+ {emoji:'⏰',title:'① 出席する',text:'ホーム画面の「QRコードで出席」から、学校の画面に表示されたQRコードを読み取ろう。\n8:25より前なら「登校」、8:25以降なら「遅刻」として記録されるよ。出席は1日1回まで！'},
  {emoji:'📅',title:'② カレンダーで確認',text:'カレンダーでは、日ごとの登校・遅刻の記録を確認できるよ。\n毎日の積み重ねを振り返ってみよう！'},
  {emoji:'🍌',title:'③ バナナと連続記録',text:'時間内に登校するとバナナをゲット！\n連続登校の日数もホーム画面に表示されるよ。'},
  {emoji:'👥',title:'④ フレンド・ランキング',text:'フレンドコードで友達を追加できるよ。\n友達にバナナを贈ったり、ランキングで競ったりしてみよう！'},
@@ -1571,7 +1568,7 @@ function updateAttendanceButton(){
  // 出席済み判定はサーバーから取得した当日の記録だけを使う。日付固定の仮設定はしない。
  const done=attendanceStatusLoadedFromServer && !!attendanceStatuses()[today()];
  btn.disabled=done;
- btn.textContent=done?'✓ 今日は出席済み':'✎ 出席コードを入力';
+ btn.textContent=done?'✓ 今日は出席済み':'📷 QRコードで出席する';
  btn.style.opacity=done?'0.72':'1';
  btn.style.cursor=done?'not-allowed':'pointer';
  btn.setAttribute('aria-disabled',done?'true':'false');
@@ -1582,9 +1579,8 @@ function attendance(){
  if(attendanceAlreadyRecordedToday()){updateAttendanceButton();return;}
  const openBtn=$('attendanceOpenButton');if(openBtn){openBtn.disabled=false;openBtn.removeAttribute('aria-disabled');}
  const msg=$('attendanceMessage');if(msg)msg.textContent='';
- const input=$('attendanceCodeInput');if(input)input.value='';
  const modal=$('attendanceModal');if(modal){modal.classList.add('open');modal.style.pointerEvents='auto';}
- requestAnimationFrame(()=>{if(input){input.disabled=false;input.readOnly=false;input.focus({preventScroll:true});}});
+
 }
 function openFeedback(){
  if(!profile){alert('フィードバックを送るにはログインしてください。');return;}
@@ -1644,29 +1640,44 @@ async function handleScannedAttendanceQr(rawValue){
 }
 async function startAttendanceQrScanner(){
  const start=$('startQrScannerButton'),panel=$('qrScannerPanel'),video=$('attendanceQrVideo'),status=$('qrScannerStatus');
- if(!navigator.mediaDevices?.getUserMedia){if(status)status.textContent='このブラウザではカメラを起動できません。HTTPSのページを開いているか確認してね。';if(panel)panel.style.display='block';return;}
- if(!('BarcodeDetector' in window)){
-  if(panel)panel.style.display='block';
-  if(status)status.textContent='このブラウザはアプリ内QR読み取りに対応していません。iPhoneの場合は標準カメラでQRを読み取り、表示されたリンクから遅刻バナナを開いてね。';
+ // クリックした瞬間に画面へ反応を出し、失敗理由が無表示にならないようにする。
+ if(panel)panel.style.display='block';
+ if(status)status.textContent='カメラ機能を確認しています…';
+ if(!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia!=='function'){
+  if(status)status.textContent='このページからカメラを利用できません。Safari/Chromeで https://saidaimo.github.io/chikoku-banana/ を直接開いて試してね。';
+  return;
+ }
+ if(typeof window.BarcodeDetector!=='function'){
+  if(status)status.textContent='このブラウザにはQR読み取り機能がありません。カメラは起動できてもQRを判定できないため、対応する読み取り機能が必要です。';
   return;
  }
  try{
-  start.disabled=true;start.textContent='カメラ起動中…';if(panel)panel.style.display='block';
-  attendanceQrDetector=new BarcodeDetector({formats:['qr_code']});
+  if(start){start.disabled=true;start.textContent='カメラ起動中…';}
+  attendanceQrDetector=new window.BarcodeDetector({formats:['qr_code']});
   attendanceQrStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+  if(!video)throw new Error('カメラ表示欄が見つかりません。');
   video.srcObject=attendanceQrStream;await video.play();attendanceQrScanActive=true;
   if(status)status.textContent='学校の画面に表示されたQRコードを枠内に映してね。';
   const scan=async()=>{
    if(!attendanceQrScanActive||attendanceQrScanBusy)return;
    if(video.readyState>=2){
     try{const codes=await attendanceQrDetector.detect(video);if(codes&&codes.length){attendanceQrScanBusy=true;await handleScannedAttendanceQr(codes[0].rawValue);return;}}
-    catch(e){if(status)status.textContent='QRを読み取れません。明るい場所でもう一度試してね。';}
+    catch(e){if(status)status.textContent='QRを読み取れません。カメラをQRに向けて、明るい場所でもう一度試してね。';}
    }
    if(attendanceQrScanActive)requestAnimationFrame(scan);
   };
   requestAnimationFrame(scan);
- }catch(e){stopAttendanceQrScanner();if(panel)panel.style.display='block';if(status)status.textContent=e.name==='NotAllowedError'?'カメラの使用が許可されていません。ブラウザの設定でカメラを許可してね。':'カメラを起動できませんでした：'+(e.message||e);}
+ }catch(e){
+  stopAttendanceQrScanner();if(panel)panel.style.display='block';
+  if(status)status.textContent=e.name==='NotAllowedError'?'カメラの使用が許可されていません。ブラウザのサイト設定でカメラを許可してね。':e.name==='NotFoundError'?'カメラが見つかりません。':'カメラを起動できませんでした：'+(e.message||e);
+ }
 }
+// インラインHTMLのイベントに依存せず、読み込み後にボタンへ直接イベントを登録する。
+window.startAttendanceQrScanner=startAttendanceQrScanner;
+document.addEventListener('DOMContentLoaded',()=>{
+ const scannerButton=$('startQrScannerButton');
+ if(scannerButton)scannerButton.addEventListener('click',startAttendanceQrScanner);
+});
 async function processAttendanceQrToken(token){
  if(!token||!profile||!getIdentity()||window.__attendanceQrProcessing)return;
  window.__attendanceQrProcessing=true;
@@ -1689,26 +1700,6 @@ async function processAttendanceQrToken(token){
 async function processPendingAttendanceQr(){
  const token=new URLSearchParams(location.search).get('qr');
  if(token&&profile&&getIdentity())await processAttendanceQrToken(token);
-}
-
-async function submitAttendanceCode(){
- if(!profile)return;
- const input=$('attendanceCodeInput'),code=input?input.value.trim():'';const msg=$('attendanceMessage');
- const submitBtn=$('attendanceCodeSubmitButton');
- if(submitBtn?.disabled)return;
- if(!code){if(msg)msg.textContent='出席コードを入力してね。';return}
- if(!getIdentity()){if(msg)msg.textContent='サーバー登録が必要です。プロフィールを登録し直してね。';return}
- if(msg)msg.textContent='サーバーで出席コードを確認中…';
- if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='確認中…';}
- try{
-  const r=await gasRequest('recordAttendance',{code});notificationBrowserCache=null;
-  if(r.profile){profile={...profile,...r.profile};persist();refreshProfile()}
-  const statuses=attendanceStatuses();statuses[r.date]=r.status;localStorage.setItem('chikokuBananaAttendanceStatuses',JSON.stringify(statuses));attendanceStatusLoadedFromServer=true;updateAttendanceButton();
-  if(r.status==='登校'){document.body.classList.remove('attendance-flash');void document.body.offsetWidth;document.body.classList.add('attendance-flash');setTimeout(()=>document.body.classList.remove('attendance-flash'),850)}
-  if(r.status==='登校'&&r.attendedAt){const times=attendanceTimes();times[r.date]=r.attendedAt;localStorage.setItem('chikokuBananaAttendanceTimes',JSON.stringify(times));}
-  if(msg)msg.textContent=r.status==='登校'?'🌿 登校成功！カレンダーに時刻を記録したよ（'+(r.attendedAt||'')+'）。 🍌 +1'+(r.bonus?' 🎉 '+profile.streak+'日連続ボーナス +3':''):'🔴 8:25を過ぎたため遅刻！バナナはもらえず、連続記録は0日にリセットされたよ。カレンダーに「遅刻」を記録しました。';
-  renderCalendar();if(r.status==='登校'||r.status==='遅刻')loadBananaTree();if(r.status==='登校'){loadMissions();setTimeout(()=>{closeAttendanceModal();openStopwatchChallenge();},1800);}else{setTimeout(closeAttendanceModal,1800);}
- }catch(e){if(msg)msg.textContent=e.message; if(submitBtn){submitBtn.disabled=false;submitBtn.textContent='出席する';}}
 }
 
 async function loadOwnedTitles(){
@@ -2123,7 +2114,7 @@ async function confirmDeleteProfile(){
   alert('サーバー上のアカウントを削除できませんでした。\n'+e.message+'\nデータを残したまま画面を閉じず、もう一度試してください。');
  }finally{if(btn){btn.disabled=false;btn.textContent='削除する'}}
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('appTour')?.classList.contains('active')){endAppTour();return;}if($('appTour')?.classList.contains('active')){if(e.key==='Enter'||e.key==='ArrowRight'){nextAppTourStep();e.preventDefault();}return;}if(e.key==='Enter'&&$('attendanceModal')?.classList.contains('open'))submitAttendanceCode();if(e.key==='Enter'&&$('developerPasswordModal')?.classList.contains('open'))submitDeveloperPassword();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('appTour')?.classList.contains('active')){endAppTour();return;}if($('appTour')?.classList.contains('active')){if(e.key==='Enter'||e.key==='ArrowRight'){nextAppTourStep();e.preventDefault();}return;}if(e.key==='Enter'&&$('developerPasswordModal')?.classList.contains('open'))submitDeveloperPassword();});
 let jstClockTimer=null;
 function startJstClock(){if(jstClockTimer!==null)return;updateJstClock();jstClockTimer=setInterval(updateJstClock,1000)}
 function stopJstClock(){if(jstClockTimer!==null){clearInterval(jstClockTimer);jstClockTimer=null}}
