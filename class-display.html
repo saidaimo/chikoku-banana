@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>遅刻バナナ｜出席QR表示</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#fffbea;color:#624719;font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;display:grid;place-items:center;padding:20px}.panel{width:min(100%,760px);background:white;border:1px solid #f0dfaa;border-radius:28px;padding:clamp(20px,4vw,38px);text-align:center;box-shadow:0 12px 40px #987b3020}h1{margin:0 0 8px;font-size:clamp(24px,4vw,36px)}.sub{color:#927c4c;margin:0 0 22px}.setup{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin:0 auto 22px;max-width:650px}input{min-width:0;padding:13px;border:1px solid #e4d49f;border-radius:12px;font:inherit}button{border:0;border-radius:12px;padding:13px 20px;background:#edc943;color:#624719;font-weight:800;font:inherit;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.qr-wrap{min-height:340px;display:grid;place-items:center}.qr{padding:18px;background:#fff;border:1px solid #eee;border-radius:18px;min-width:290px;min-height:290px;display:grid;place-items:center}.qr img,.qr canvas{max-width:100%;height:auto!important}.status{min-height:28px;font-weight:700;color:#6f8b38}.timer{font-size:clamp(20px,4vw,30px);font-weight:900;margin:4px}.school{font-size:20px;font-weight:900;margin-top:8px}.note{font-size:13px;color:#8c7d5b;line-height:1.7;margin:18px auto 0;max-width:620px}.hidden{display:none!important}@media(max-width:600px){.setup{grid-template-columns:1fr}.qr-wrap{min-height:300px}.qr{min-width:260px;min-height:260px}}
+</style>
+</head>
+<body>
+<main class="panel">
+<h1>🍌 遅刻バナナ 出席QR</h1>
+<p class="sub">教室の画面に表示して、生徒はスマホのカメラで読み取ってね。</p>
+<div id="setup" class="setup">
+<input id="school" autocomplete="organization" placeholder="登録されている学校名">
+<input id="displayKey" type="password" autocomplete="off" placeholder="管理者が発行した表示端末キー">
+<button id="start">表示開始</button>
+</div>
+<div id="schoolLabel" class="school"></div>
+<div class="qr-wrap"><div id="qr" class="qr"><span>学校名と表示端末キーを入力してね</span></div></div>
+<div id="timer" class="timer"></div>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+<p class="note">QRコードはサーバー時刻に合わせて30秒ごとに更新されます。期限切れのQRは使えません。生徒は遅刻バナナにログイン済みのスマホで読み取ってください。QRの写真をすぐに共有する行為までは完全には防げないため、学校の運用ルールとあわせて使ってください。</p>
+</main>
+<script>
+const GAS_URL='https://script.google.com/macros/s/AKfycbzYCr53q0KbJQ-QwVVZSgXCiaw1LduwH3OblMWi_BaZfchR213QYpVbeY5_N1jy7TNOJQ/exec';
+const APP_URL='https://saidaimo.github.io/chikoku-banana/';
+let displayKey='',schoolName='',serverOffset=0,expiresAt=0,refreshTimer=0,countdownTimer=0,busy=false;
+const $=id=>document.getElementById(id);
+function setStatus(s){$('status').textContent=s;}
+function makeRequest(action,payload){return new Promise((resolve,reject)=>{
+ const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);const requestId=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ const frame=document.createElement('iframe');frame.name='qr_gas_'+requestId;frame.style.display='none';document.body.appendChild(frame);
+ let settled=false;const finish=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timeout);window.removeEventListener('message',onMessage);frame.remove();fn(v)};
+ const timeout=setTimeout(()=>finish(reject,new Error('サーバーの応答がありません。通信を確認してね。')),20000);
+ const onMessage=e=>{const d=e.data;if(!d||d.channel!=='CHIKOKU_BANANA_GAS_RESPONSE'||d.requestId!==requestId)return;if(d.result&&d.result.ok)finish(resolve,d.result);else finish(reject,new Error(d.result&&d.result.error||'QRの発行に失敗しました。'));};
+ window.addEventListener('message',onMessage);
+ const form=document.createElement('form');form.method='POST';form.action=GAS_URL;form.target=frame.name;form.style.display='none';
+ const input=document.createElement('input');input.type='hidden';input.name='data';input.value=JSON.stringify({requestId,action,payload,identity:{}});form.appendChild(input);document.body.appendChild(form);form.submit();form.remove();
+ });}
+function clearQr(message){$('qr').innerHTML='<span>QRコードを準備中…</span>';expiresAt=0;$('timer').textContent='';if(message)setStatus(message);}
+async function refreshQr(){if(busy)return;busy=true;clearQr('新しいQRコードを取得中…');try{
+ const r=await makeRequest('issueAttendanceQr',{school:schoolName,displayKey});serverOffset=r.serverTime*1000-Date.now();expiresAt=r.expiresAt*1000;
+ const url=APP_URL+'?qr='+encodeURIComponent(r.token);$('qr').innerHTML='';new QRCode($('qr'),{text:url,width:280,height:280,colorDark:'#201b10',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+ $('schoolLabel').textContent=r.school;setStatus('このQRコードを読み取ってください');
+ }catch(e){clearQr(e.message||'QRを発行できませんでした。');}finally{busy=false;}}
+function tick(){if(!expiresAt)return;const now=Date.now()+serverOffset;const left=Math.max(0,Math.ceil((expiresAt-now)/1000));$('timer').textContent=left>0?'更新まで '+left+' 秒':'更新しています…';if(left<=1){refreshQr();}}
+$('start').addEventListener('click',()=>{schoolName=$('school').value.trim();displayKey=$('displayKey').value.trim();if(!schoolName||!displayKey){setStatus('学校名と表示端末キーを入力してください。');return;}$('setup').classList.add('hidden');$('schoolLabel').textContent=schoolName;refreshQr();clearInterval(countdownTimer);countdownTimer=setInterval(tick,250);});
+</script>
+</body>
+</html>
