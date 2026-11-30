@@ -648,7 +648,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
   <div class="encourage">
     <div>今日もがんばろう！</div>
     <div style="font-size:13px;font-weight:500;color:var(--muted);margin-top:4px">出席してバナナをゲットしよう</div>
-    <button id="attendanceOpenButton" class="primary yellow" style="margin-top:12px;box-shadow:none;filter:none" onclick="attendance()">✎ 出席コードを入力</button>
+    <button id="attendanceOpenButton" class="primary yellow" style="margin-top:12px;box-shadow:none;filter:none" onclick="attendance()">📷 QRで出席する（コード入力も可）</button>
     <div style="font-size:12px;margin-top:9px">今日の報酬：🍌 +1 ／ 5日連続ごとに 🍌 +3</div>
   </div>
 
@@ -807,7 +807,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
   <button class="primary" id="feedbackSubmitButton" type="button" onclick="submitFeedback()">送信する</button>
  </div>
 </div>
-<div class="modal" id="attendanceModal" onclick="if(event.target===this)closeAttendanceModal()"><div class="modal-card"><div class="modal-title">✎ 出席コードを入力 <button class="close" type="button" onclick="closeAttendanceModal()">×</button></div><p class="hint" style="margin:0 0 12px">今日のコードを入力してね。コード入力は1日1回までだよ。</p><input id="attendanceCodeInput" type="text" autocomplete="off" placeholder="出席コード" style="width:100%;box-sizing:border-box;margin-bottom:12px"><div id="attendanceMessage" class="hint" style="margin-bottom:10px"></div><button class="primary yellow" type="button" onclick="submitAttendanceCode()">出席する</button></div></div>
+<div class="modal" id="attendanceModal" onclick="if(event.target===this)closeAttendanceModal()"><div class="modal-card"><div class="modal-title">📷 QR出席・コード入力 <button class="close" type="button" onclick="closeAttendanceModal()">×</button></div><p class="hint" style="margin:0 0 12px">学校のQRをスマホのカメラで読み取ると自動で出席できるよ。読み取れない場合は、下に出席コードを入力してね。どちらも1日1回までだよ。</p><input id="attendanceCodeInput" type="text" autocomplete="off" placeholder="出席コード" style="width:100%;box-sizing:border-box;margin-bottom:12px"><div id="attendanceMessage" class="hint" style="margin-bottom:10px"></div><button class="primary yellow" type="button" onclick="submitAttendanceCode()">出席する</button></div></div>
 <div class="modal stopwatch-modal" id="stopwatchChallengeModal" onclick="if(event.target===this)closeStopwatchChallenge()">
  <div class="modal-card">
   <div style="display:flex;justify-content:flex-end"><button class="close" type="button" aria-label="閉じる" onclick="closeStopwatchChallenge()">×</button></div>
@@ -1107,7 +1107,7 @@ async function loadNotifications(){
 
 const appTourSteps=[
  {selector:'#home .profile-top',title:'プロフィール',copy:'ここでアイコン・ユーザー名と、連続登校日数や所持バナナを確認できるよ。'},
- {selector:'#attendanceOpenButton',title:'出席コード',copy:'学校で案内された出席コードを入力する場所だよ。1日に1回入力できるよ。'},
+ {selector:'#attendanceOpenButton',title:'QR出席・コード入力',copy:'学校のQRをスマホのカメラで読み取ると自動で出席できるよ。QRが使えないときはコード入力もできるよ。'},
  {selector:'#home .grid-actions button:nth-child(1)',title:'ショップ',copy:'集めたバナナを使ってテーマなどを確認できるよ。'},
  {selector:'#home .grid-actions button:nth-child(2)',title:'クーポン',copy:'利用できるクーポンがあるときは、ここから確認できるよ。'},
  {selector:'#home .grid-actions button:nth-child(3)',title:'ランキング',copy:'自分やフレンドのバナナ数を比べられるよ。'},
@@ -1618,6 +1618,26 @@ function drawStopwatchChallenge(){if(!stopwatchRunning)return;const t=(performan
 async function openStopwatchChallenge(){try{const r=await gasRequest('startStopwatchChallenge');if(!r.started)return;stopwatchFinished=false;stopwatchRunning=false;stopwatchMascotShown=false;$('stopwatchSeconds').textContent='0';$('stopwatchHundredths').textContent='00';$('stopwatchMascot').classList.remove('show');$('stopwatchHint').textContent='スタートを押して計測開始！ 8.77秒でストップ。';$('stopwatchReward').classList.remove('show');$('stopwatchStart').disabled=false;$('stopwatchStop').disabled=true;$('stopwatchChallengeModal').classList.add('open');}catch(e){console.warn('チャレンジを開始できませんでした:',e.message);}}
 function startStopwatchChallenge(){if(stopwatchRunning||stopwatchFinished)return;cancelAnimationFrame(stopwatchRaf);stopwatchStartedAt=performance.now();stopwatchRunning=true;stopwatchMascotShown=false;$('stopwatchMascot').classList.remove('show');$('stopwatchReward').classList.remove('show');$('stopwatchHint').textContent='8.77秒を狙って…';$('stopwatchStart').disabled=true;$('stopwatchStop').disabled=false;drawStopwatchChallenge();}
 async function stopStopwatchChallenge(){if(!stopwatchRunning||stopwatchFinished)return;const elapsed=Math.round(performance.now()-stopwatchStartedAt);stopwatchRunning=false;stopwatchFinished=true;cancelAnimationFrame(stopwatchRaf);$('stopwatchMascot').classList.remove('show');$('stopwatchStart').disabled=true;$('stopwatchStop').disabled=true;const shown=Math.round(elapsed/10)*10;const whole=Math.floor(shown/1000),hundredths=Math.floor((shown%1000)/10);$('stopwatchSeconds').textContent=whole;$('stopwatchHundredths').textContent=String(hundredths).padStart(2,'0');$('stopwatchHint').textContent=(shown===8770?'大成功！ぴったり8.77秒！':`今回は ${(shown/1000).toFixed(2)} 秒！ 8.77秒を目指そう。`);try{const r=await gasRequest('finishStopwatchChallenge',{elapsedMs:shown});if(r.won){if(r.profile){profile={...profile,...r.profile};persist();refreshProfile();}loadBananaTree();$('stopwatchReward').innerHTML='🎉 レアチャレンジ達成！<br><strong>🍌 バナナ87本 ＋ ⭐ レアバナナ7本</strong>'; }else{$('stopwatchReward').textContent='おしい！また明日チャレンジしてね。';}}catch(e){$('stopwatchReward').textContent='結果を保存できませんでした。通信状態を確認してね。';} $('stopwatchReward').classList.add('show');}
+
+async function processPendingAttendanceQr(){
+ const params=new URLSearchParams(location.search),token=params.get('qr');
+ if(!token||!profile||!getIdentity()||window.__attendanceQrProcessing)return;
+ window.__attendanceQrProcessing=true;
+ const modal=$('attendanceModal'),msg=$('attendanceMessage');
+ if(modal)modal.classList.add('open');if(msg)msg.textContent='QRコードを確認しています…';
+ try{
+  const r=await gasRequest('recordAttendanceQr',{qrToken:token});
+  params.delete('qr');const cleanUrl=location.pathname+(params.toString()?'?'+params.toString():'')+location.hash;history.replaceState({},'',cleanUrl);
+  notificationBrowserCache=null;
+  if(r.profile){profile={...profile,...r.profile};persist();refreshProfile();}
+  const statuses=attendanceStatuses();statuses[r.date]=r.status;localStorage.setItem('chikokuBananaAttendanceStatuses',JSON.stringify(statuses));attendanceStatusLoadedFromServer=true;updateAttendanceButton();
+  if(r.status==='登校'){document.body.classList.remove('attendance-flash');void document.body.offsetWidth;document.body.classList.add('attendance-flash');setTimeout(()=>document.body.classList.remove('attendance-flash'),850);}
+  if(r.status==='登校'&&r.attendedAt){const times=attendanceTimes();times[r.date]=r.attendedAt;localStorage.setItem('chikokuBananaAttendanceTimes',JSON.stringify(times));}
+  if(msg)msg.textContent=r.status==='登校'?'🌿 QR出席成功！ '+(r.attendedAt||'')+' に記録したよ。 🍌 +1'+(r.bonus?' 🎉 '+profile.streak+'日連続ボーナス +3':''):'🔴 登校時刻を過ぎていたため遅刻として記録しました。';
+  renderCalendar();if(r.status==='登校'||r.status==='遅刻')loadBananaTree();if(r.status==='登校'){loadMissions();setTimeout(()=>{closeAttendanceModal();openStopwatchChallenge();},1800);}else{setTimeout(closeAttendanceModal,1800);}
+ }catch(e){if(msg)msg.textContent=e.message||'QR出席に失敗しました。';}
+ finally{window.__attendanceQrProcessing=false;}
+}
 
 async function submitAttendanceCode(){
  if(!profile)return;
@@ -2245,6 +2265,7 @@ async function finishGoogleAuthentication(user){
   if(result.found && result.identity){
    localStorage.setItem(identityKey,JSON.stringify(result.identity));
    profile=result.profile;persist();applyTheme();refreshProfile();showScreen('home');
+   setTimeout(processPendingAttendanceQr,250);
    attendanceStatusLoadedFromServer=false;updateAttendanceButton();
    setTimeout(()=>syncServerProfile(),30);setTimeout(openMorningSetupIfNeeded,250);
   }else{
@@ -2283,6 +2304,7 @@ async function restoreSavedSession(){
     if(!restored||!restored.found||!restored.profile)throw new Error('保存済みアカウントを復元できませんでした。');
     localStorage.setItem(identityKey,JSON.stringify(restored.identity||savedIdentity));
     profile={...restored.profile};persist();applyTheme();refreshProfile();showScreen('home');
+    setTimeout(processPendingAttendanceQr,250);
     refreshNotificationBadge(false);
     // ログイン直後は端末内の記録で先に画面を描画し、サーバーの出席履歴は裏で同期。
     attendanceStatusLoadedFromServer=false;updateAttendanceButton();renderCalendar();
