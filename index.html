@@ -807,7 +807,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
   <button class="primary" id="feedbackSubmitButton" type="button" onclick="submitFeedback()">送信する</button>
  </div>
 </div>
-<div class="modal" id="attendanceModal" onclick="if(event.target===this)closeAttendanceModal()"><div class="modal-card"><div class="modal-title">📷 QR出席・コード入力 <button class="close" type="button" onclick="closeAttendanceModal()">×</button></div><p class="hint" style="margin:0 0 12px">学校のQRをスマホのカメラで読み取ると自動で出席できるよ。読み取れない場合は、下に出席コードを入力してね。どちらも1日1回までだよ。</p><input id="attendanceCodeInput" type="text" autocomplete="off" placeholder="出席コード" style="width:100%;box-sizing:border-box;margin-bottom:12px"><div id="attendanceMessage" class="hint" style="margin-bottom:10px"></div><button class="primary yellow" type="button" onclick="submitAttendanceCode()">出席する</button></div></div>
+<div class="modal" id="attendanceModal" onclick="if(event.target===this)closeAttendanceModal()"><div class="modal-card"><div class="modal-title">📷 QR出席・コード入力 <button class="close" type="button" onclick="closeAttendanceModal()">×</button></div><p class="hint" style="margin:0 0 12px">学校のQRコードを読み取るか、6桁の出席コードを入力してね。どちらも1日1回までだよ。</p><button class="primary yellow" id="startQrScannerButton" type="button" onclick="startAttendanceQrScanner()" style="width:100%;margin-bottom:10px">📷 アプリ内カメラでQRを読み取る</button><div id="qrScannerPanel" style="display:none;margin:0 0 12px"><video id="attendanceQrVideo" playsinline muted autoplay style="display:block;width:100%;max-height:42vh;object-fit:cover;background:#111;border-radius:14px"></video><div id="qrScannerStatus" class="hint" role="status" style="margin:8px 0">カメラを起動しています…</div><button type="button" class="secondary" onclick="stopAttendanceQrScanner()" style="width:100%;min-height:42px">カメラを閉じる</button></div><input id="attendanceCodeInput" type="text" autocomplete="off" placeholder="6桁の出席コード" style="width:100%;box-sizing:border-box;margin-bottom:12px"><div id="attendanceMessage" class="hint" style="margin-bottom:10px"></div><button class="primary yellow" id="attendanceCodeSubmitButton" type="button" onclick="submitAttendanceCode()">出席する</button></div></div>
 <div class="modal stopwatch-modal" id="stopwatchChallengeModal" onclick="if(event.target===this)closeStopwatchChallenge()">
  <div class="modal-card">
   <div style="display:flex;justify-content:flex-end"><button class="close" type="button" aria-label="閉じる" onclick="closeStopwatchChallenge()">×</button></div>
@@ -1611,7 +1611,7 @@ async function submitFeedback(){
  }catch(e){if(message)message.textContent='送信できませんでした：'+e.message;if(button){button.disabled=false;button.textContent='もう一度送信';}}
 }
 
-function closeAttendanceModal(){const modal=$('attendanceModal');if(modal)modal.classList.remove('open')}
+function closeAttendanceModal(){stopAttendanceQrScanner();const modal=$('attendanceModal');if(modal)modal.classList.remove('open')}
 let stopwatchStartedAt=0,stopwatchRaf=0,stopwatchRunning=false,stopwatchMascotShown=false,stopwatchFinished=false;
 function closeStopwatchChallenge(){const m=$('stopwatchChallengeModal');if(m)m.classList.remove('open');if(stopwatchRunning){stopwatchRunning=false;cancelAnimationFrame(stopwatchRaf);}}
 function drawStopwatchChallenge(){if(!stopwatchRunning)return;const t=(performance.now()-stopwatchStartedAt)/1000;const whole=Math.floor(t);const cents=Math.floor((t-whole)*100);$('stopwatchSeconds').textContent=whole;$('stopwatchHundredths').textContent=String(cents).padStart(2,'0');if(t>=4&&!stopwatchMascotShown){stopwatchMascotShown=true;$('stopwatchMascot').classList.add('show');$('stopwatchHint').textContent='8.77秒でストップ！';}stopwatchRaf=requestAnimationFrame(drawStopwatchChallenge);}
@@ -1619,15 +1619,63 @@ async function openStopwatchChallenge(){try{const r=await gasRequest('startStopw
 function startStopwatchChallenge(){if(stopwatchRunning||stopwatchFinished)return;cancelAnimationFrame(stopwatchRaf);stopwatchStartedAt=performance.now();stopwatchRunning=true;stopwatchMascotShown=false;$('stopwatchMascot').classList.remove('show');$('stopwatchReward').classList.remove('show');$('stopwatchHint').textContent='8.77秒を狙って…';$('stopwatchStart').disabled=true;$('stopwatchStop').disabled=false;drawStopwatchChallenge();}
 async function stopStopwatchChallenge(){if(!stopwatchRunning||stopwatchFinished)return;const elapsed=Math.round(performance.now()-stopwatchStartedAt);stopwatchRunning=false;stopwatchFinished=true;cancelAnimationFrame(stopwatchRaf);$('stopwatchMascot').classList.remove('show');$('stopwatchStart').disabled=true;$('stopwatchStop').disabled=true;const shown=Math.round(elapsed/10)*10;const whole=Math.floor(shown/1000),hundredths=Math.floor((shown%1000)/10);$('stopwatchSeconds').textContent=whole;$('stopwatchHundredths').textContent=String(hundredths).padStart(2,'0');$('stopwatchHint').textContent=(shown===8770?'大成功！ぴったり8.77秒！':`今回は ${(shown/1000).toFixed(2)} 秒！ 8.77秒を目指そう。`);try{const r=await gasRequest('finishStopwatchChallenge',{elapsedMs:shown});if(r.won){if(r.profile){profile={...profile,...r.profile};persist();refreshProfile();}loadBananaTree();$('stopwatchReward').innerHTML='🎉 レアチャレンジ達成！<br><strong>🍌 バナナ87本 ＋ ⭐ レアバナナ7本</strong>'; }else{$('stopwatchReward').textContent='おしい！また明日チャレンジしてね。';}}catch(e){$('stopwatchReward').textContent='結果を保存できませんでした。通信状態を確認してね。';} $('stopwatchReward').classList.add('show');}
 
-async function processPendingAttendanceQr(){
- const params=new URLSearchParams(location.search),token=params.get('qr');
+let attendanceQrStream=null,attendanceQrScanActive=false,attendanceQrDetector=null,attendanceQrScanBusy=false;
+function stopAttendanceQrScanner(){
+ attendanceQrScanActive=false;
+ if(attendanceQrStream){attendanceQrStream.getTracks().forEach(track=>track.stop());attendanceQrStream=null;}
+ const video=$('attendanceQrVideo');if(video){video.pause();video.srcObject=null;}
+ const panel=$('qrScannerPanel');if(panel)panel.style.display='none';
+ const start=$('startQrScannerButton');if(start){start.disabled=false;start.textContent='📷 アプリ内カメラでQRを読み取る';}
+}
+function getAttendanceQrToken(rawValue){
+ const value=String(rawValue||'').trim();if(!value)return '';
+ try{const u=new URL(value,location.href);const token=u.searchParams.get('qr');if(token)return token;}
+ catch(e){}
+ // 表示用QRはアプリURL?qr=... の形式。URL以外の文字列はトークンとして扱う。
+ if(/^[A-Za-z0-9_-]{20,500}$/.test(value))return value;
+ return '';
+}
+async function handleScannedAttendanceQr(rawValue){
+ const token=getAttendanceQrToken(rawValue),msg=$('attendanceMessage');
+ if(!token){const status=$('qrScannerStatus');if(status)status.textContent='これは遅刻バナナの出席QRではないみたい。学校の画面に表示されたQRを読み取ってね。';return;}
+ stopAttendanceQrScanner();
+ if(msg)msg.textContent='QRコードを確認しています…';
+ await processAttendanceQrToken(token);
+}
+async function startAttendanceQrScanner(){
+ const start=$('startQrScannerButton'),panel=$('qrScannerPanel'),video=$('attendanceQrVideo'),status=$('qrScannerStatus');
+ if(!navigator.mediaDevices?.getUserMedia){if(status)status.textContent='このブラウザではカメラを起動できません。HTTPSのページを開いているか確認してね。';if(panel)panel.style.display='block';return;}
+ if(!('BarcodeDetector' in window)){
+  if(panel)panel.style.display='block';
+  if(status)status.textContent='このブラウザはアプリ内QR読み取りに対応していません。iPhoneの場合は標準カメラでQRを読み取り、表示されたリンクから遅刻バナナを開いてね。';
+  return;
+ }
+ try{
+  start.disabled=true;start.textContent='カメラ起動中…';if(panel)panel.style.display='block';
+  attendanceQrDetector=new BarcodeDetector({formats:['qr_code']});
+  attendanceQrStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+  video.srcObject=attendanceQrStream;await video.play();attendanceQrScanActive=true;
+  if(status)status.textContent='学校の画面に表示されたQRコードを枠内に映してね。';
+  const scan=async()=>{
+   if(!attendanceQrScanActive||attendanceQrScanBusy)return;
+   if(video.readyState>=2){
+    try{const codes=await attendanceQrDetector.detect(video);if(codes&&codes.length){attendanceQrScanBusy=true;await handleScannedAttendanceQr(codes[0].rawValue);return;}}
+    catch(e){if(status)status.textContent='QRを読み取れません。明るい場所でもう一度試してね。';}
+   }
+   if(attendanceQrScanActive)requestAnimationFrame(scan);
+  };
+  requestAnimationFrame(scan);
+ }catch(e){stopAttendanceQrScanner();if(panel)panel.style.display='block';if(status)status.textContent=e.name==='NotAllowedError'?'カメラの使用が許可されていません。ブラウザの設定でカメラを許可してね。':'カメラを起動できませんでした：'+(e.message||e);}
+}
+async function processAttendanceQrToken(token){
  if(!token||!profile||!getIdentity()||window.__attendanceQrProcessing)return;
  window.__attendanceQrProcessing=true;
  const modal=$('attendanceModal'),msg=$('attendanceMessage');
  if(modal)modal.classList.add('open');if(msg)msg.textContent='QRコードを確認しています…';
  try{
   const r=await gasRequest('recordAttendanceQr',{qrToken:token});
-  params.delete('qr');const cleanUrl=location.pathname+(params.toString()?'?'+params.toString():'')+location.hash;history.replaceState({},'',cleanUrl);
+  const params=new URLSearchParams(location.search);
+  if(params.get('qr')===token){params.delete('qr');const cleanUrl=location.pathname+(params.toString()?'?'+params.toString():'')+location.hash;history.replaceState({},'',cleanUrl);}
   notificationBrowserCache=null;
   if(r.profile){profile={...profile,...r.profile};persist();refreshProfile();}
   const statuses=attendanceStatuses();statuses[r.date]=r.status;localStorage.setItem('chikokuBananaAttendanceStatuses',JSON.stringify(statuses));attendanceStatusLoadedFromServer=true;updateAttendanceButton();
@@ -1638,11 +1686,15 @@ async function processPendingAttendanceQr(){
  }catch(e){if(msg)msg.textContent=e.message||'QR出席に失敗しました。';}
  finally{window.__attendanceQrProcessing=false;}
 }
+async function processPendingAttendanceQr(){
+ const token=new URLSearchParams(location.search).get('qr');
+ if(token&&profile&&getIdentity())await processAttendanceQrToken(token);
+}
 
 async function submitAttendanceCode(){
  if(!profile)return;
  const input=$('attendanceCodeInput'),code=input?input.value.trim():'';const msg=$('attendanceMessage');
- const submitBtn=document.querySelector('#attendanceModal button.primary');
+ const submitBtn=$('attendanceCodeSubmitButton');
  if(submitBtn?.disabled)return;
  if(!code){if(msg)msg.textContent='出席コードを入力してね。';return}
  if(!getIdentity()){if(msg)msg.textContent='サーバー登録が必要です。プロフィールを登録し直してね。';return}
