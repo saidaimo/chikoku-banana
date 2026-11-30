@@ -469,6 +469,17 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 .morning-setup-actions button:disabled{opacity:.42;filter:saturate(.55);cursor:wait}
 
 
+
+/* 利用規約リンク・モーダル */
+.terms-entry{position:relative;z-index:2;border:0;background:transparent;color:#8a8a8a;text-decoration:underline;text-underline-offset:3px;font-size:12px;padding:7px 14px;margin-top:2px}
+.terms-entry:focus-visible{outline:2px solid #777;border-radius:6px;outline-offset:2px}
+.terms-shade{position:fixed;inset:0;z-index:12000;display:none;align-items:center;justify-content:center;padding:16px;background:#1119}
+.terms-shade.open{display:flex}
+.terms-panel{width:min(100%,560px);max-height:min(88vh,760px);overflow:auto;background:#fff;color:#252525;border-radius:16px;padding:20px;box-shadow:0 14px 44px #0004;text-align:left;overscroll-behavior:contain}
+.terms-panel h2{font-size:20px;margin:0 0 16px;text-align:center}
+.terms-content{font-size:13px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.terms-close{position:sticky;bottom:0;width:100%;margin-top:16px;padding:12px;border:0;border-radius:10px;background:#777;color:#fff;font-weight:800}
+
 </style>
 </head>
 <body data-theme="banana">
@@ -482,7 +493,76 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
   <button class="start-button" onclick="googleSignIn()">Googleでログイン</button>
   <button type="button" class="install-entry" onclick="openInstallGuide()"><svg class="install-entry-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v7m-3.5-3.5h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>ホーム画面に追加する</span></button>
   <p class="hint" id="googleLoginMessage" role="status" style="text-align:center;margin-top:12px">Googleアカウントでログインして始めよう。</p>
+  <button type="button" class="terms-entry" onclick="openTerms()">利用規約</button>
 </section>
+
+<div id="termsModal" class="terms-shade" role="dialog" aria-modal="true" aria-labelledby="termsTitle" onclick="if(event.target===this)closeTerms()">
+  <div class="terms-panel">
+    <h2 id="termsTitle">利用規約</h2>
+    <div class="terms-content">この利用規約（以下「本規約」といいます）は、遅刻バナナ開発チーム（以下「運営者」といいます）が提供するWebアプリ「遅刻バナナ」（以下「本サービス」といいます）の利用条件を定めるものです。ユーザーの皆さまには、本規約に同意いただいた上で、本サービスをご利用いただきます。
+
+第1条（適用）
+
+本規約は、ユーザーと運営者との間の本サービスの利用に関わる一切の関係に適用されるものとします。
+
+第2条（アカウント管理）
+
+ユーザーは、自己の責任において本サービスのアカウント（Googleログイン情報を含む）を適切に管理するものとします。アカウントの不正使用によって生じた損害について、運営者は一切の責任を負いません。
+
+第3条（アプリ内通貨および特典の交換）
+
+1. ユーザーは、本サービス内の所定の方法によりアプリ内通貨（以下「バナナ」といいます）を獲得し、一定の条件を満たすことで運営者が指定する特典（デジタルギフト券等）への交換を申請することができます。
+
+2. バナナを現金へ換金すること、および第三者へ譲渡・売買することはできません。
+
+3. 運営者は、広告収益の変動やシステム上の都合等により、事前の予告なくコインの獲得条件、交換に必要なコイン数、特典の内容を変更、または交換受付を一時停止・終了できるものとします。
+
+4. 特典の送付先メールアドレスの入力誤り等、ユーザーの責に帰すべき事由により特典が受け取れなかった場合、運営者は再発行や返還の義務を負いません。
+
+第4条（禁止事項）
+
+ユーザーは、本サービスの利用にあたり、以下の行為をしてはなりません。
+
+1. 法令または公序良俗に違反する行為
+
+2. 不正アクセス、システムのバグの悪用、自動操作ツール（Bot・マクロ等）の使用など、不正な手段でコインを獲得または改ざんする行為
+
+3. 1人のユーザーが複数のアカウントを作成し、不当にコインや特典を得る行為
+
+4. 本サービスのサーバーやネットワークの機能を破壊したり、妨害したりする行為
+
+5. 広告の不正クリックや、広告システムを悪用する行為
+
+6. その他、運営者が不適切と判断する行為
+
+第5条（利用制限およびアカウント削除）
+
+運営者は、ユーザーが本規約のいずれかの条項に違反した場合、事前の通知なくアカウントの停止・削除、および保有コインや交換申請の無効化を行うことができます。
+
+第6条（サービスの変更・中断・終了）
+
+運営者は、本サービスに事前に通知することなく、本サービスの内容を変更し、または提供を中断・終了することができるものとします。これによりユーザーに生じた損害について、運営者は一切の責任を負いません。
+
+第7条（免責事項）
+
+1. 運営者は、本サービスに事実上または法律上の瑕疵（安全性、信頼性、正確性、完全性、有効性、特定の目的への適合性、セキュリティなどに関する欠陥、エラーやバグ、権利侵害などを含みます）がないことを明示的にも黙示的にも保証しておりません。
+
+2. 運営者は、本サービスに起因してユーザーに生じたあらゆる損害について、運営者の故意または重過失による場合を除き、一切の責任を負いません。
+
+第8条（利用規約の変更）
+
+運営者は、必要と判断した場合には、ユーザーに通知することなくいつでも本規約を変更することができるものとします。変更後の本規約は、本サービス上に掲示したときから効力を生じるものとします。
+
+第9条（準拠法・裁判管轄）
+
+本規約の解釈にあたっては、日本法を準拠法とします。
+
+制定日：[2026年11月26日]
+
+運営者：[遅刻バナナ開発チーム]</div>
+    <button type="button" class="terms-close" onclick="closeTerms()">閉じる</button>
+  </div>
+</div>
 
 <div id="installGuide" class="install-shade" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle" onclick="if(event.target===this)closeInstallGuide()">
   <div class="install-panel">
@@ -2293,5 +2373,27 @@ function closeInstallGuide(){document.getElementById('installGuide').classList.r
   </div>
 </div>
 
+
+<script>
+function openTerms(){
+  const modal=document.getElementById('termsModal');
+  if(!modal)return;
+  modal.classList.add('open');
+  document.body.style.overflow='hidden';
+  const close=modal.querySelector('.terms-close');
+  if(close)close.focus();
+}
+function closeTerms(){
+  const modal=document.getElementById('termsModal');
+  if(!modal)return;
+  modal.classList.remove('open');
+  document.body.style.overflow='';
+  const trigger=document.querySelector('#start .terms-entry');
+  if(trigger)trigger.focus();
+}
+document.addEventListener('keydown',function(event){
+  if(event.key==='Escape')closeTerms();
+});
+</script>
 </body>
 </html>
