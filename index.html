@@ -1024,6 +1024,16 @@ async function syncServerProfile(){
   renderCalendar();
  }catch(e){console.warn('サーバー同期:',e.message)}
 }
+async function loadAttendanceSnapshot(){
+ if(!getIdentity())return;
+ try{
+  const r=await gasRequest('getAttendanceSnapshot');
+  mergeAttendanceStatuses((r.attendance&&typeof r.attendance==='object')?r.attendance:{});
+  mergeAttendanceTimes(r.attendanceTimes||{});
+  if(Array.isArray(r.holidays))localStorage.setItem('chikokuBananaHolidays',JSON.stringify(r.holidays));
+  attendanceStatusLoadedFromServer=true;updateAttendanceButton();renderCalendar();
+ }catch(e){console.warn('出席履歴の後読み込み:',e.message)}
+}
 
 const $=id=>document.getElementById(id);
 const jstParts=()=>{const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const o={};parts.forEach(p=>{if(p.type!=='literal')o[p.type]=p.value});return o};
@@ -2092,12 +2102,13 @@ function formatMorningClock(total){
  const n=((total%1440)+1440)%1440;
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 }
+function morningPlanCacheKey(){const id=getIdentity();return id&&id.ownerId?'chikokuBananaMorningPlan_v1_'+id.ownerId:'';}
+function readMorningPlanCache(){try{const key=morningPlanCacheKey();if(!key)return null;const raw=localStorage.getItem(key);if(!raw)return null;const saved=JSON.parse(raw);if(!saved||!saved.plan||saved.plan.school!==(profile?.school||''))return null;return saved.plan;}catch(e){return null;}}
+function writeMorningPlanCache(plan){try{const key=morningPlanCacheKey();if(key&&plan)localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),plan}));}catch(e){}}
+function applyMorningPlan(plan){morningPlanState=plan||null;const w=plan&&plan.weather;morningWeatherState=w?{loaded:!!w.available,rain:!!w.isRain,pop:w.available?Number(w.pop):null,error:!w.available}:{loaded:false,rain:false,pop:null,error:true};}
 async function loadMorningPlan(){
  const r=await gasRequest('getMorningPlan');
- morningPlanState=r;
- if(r.weather){
-  morningWeatherState={loaded:!!r.weather.available,rain:!!r.weather.isRain,pop:r.weather.available?Number(r.weather.pop):null,error:!r.weather.available};
- }else morningWeatherState={loaded:false,rain:false,pop:null,error:true};
+ applyMorningPlan(r);writeMorningPlanCache(r);
  return r;
 }
 function getMorningTargetDate(){
@@ -2173,7 +2184,7 @@ function updateMorningWeatherView(){
  const w=cfg.weather||{};
  if(!w.available){icon.textContent='？';text.textContent='天気予報を取得できません';prob.textContent='';updated.textContent='';return;}
  const rain=!!w.isRain;icon.textContent=rain?'🌧️':'☀️';text.textContent=rain?'雨の予報':'雨の可能性は低め';
- prob.textContent='降水確率 '+w.pop+'%';updated.textContent='';
+ prob.textContent='降水確率 '+w.pop+'%';updated.textContent=w.isStale?'前回の予報を表示中（更新待ち）':'';
 }
 async function refreshMorningWeather(){
  if(!profile)return;
@@ -2206,13 +2217,18 @@ function scheduleMorningBoundaryRefresh(){
 }
 async function openMorningSetupIfNeeded(){
  if(!profile||!$('home')?.classList.contains('active'))return;
+ // 前回の設定・天気を先に表示。サーバー通信の完了をホーム画面の表示条件にしない。
+ const cached=readMorningPlanCache();
+ if(cached){
+  applyMorningPlan(cached);renderMorningPlan();updateMorningWeatherView();
+  if(cached.configured&&cached.schoolStartTimeReady)startMorningWeatherTimer();
+ }
  try{
-  await loadMorningPlan();
-  if(!morningPlanState.configured||!morningPlanState.schoolStartTimeReady)openMorningSetup();
+  const fresh=await loadMorningPlan();
+  if(!fresh.configured||!fresh.schoolStartTimeReady)openMorningSetup();
   else{renderMorningPlan();updateMorningWeatherView();startMorningWeatherTimer();}
  }catch(e){
-  $('morningWeatherText').textContent='サーバーから朝の設定を読み込めませんでした';
-  $('morningWeatherUpdated').textContent='通信状態を確認して、もう一度開いてね。';
+  if(!cached){$('morningWeatherText').textContent='天気情報を更新できません。前回の情報があればそのまま表示します。';$('morningWeatherUpdated').textContent='通信状態を確認してね。';}
  }
 }
 
@@ -2268,12 +2284,10 @@ async function restoreSavedSession(){
     localStorage.setItem(identityKey,JSON.stringify(restored.identity||savedIdentity));
     profile={...restored.profile};persist();applyTheme();refreshProfile();showScreen('home');
     refreshNotificationBadge(false);
-    mergeAttendanceStatuses((restored.attendance&&typeof restored.attendance==='object')?restored.attendance:{});
-    mergeAttendanceTimes(restored.attendanceTimes||{});
-    attendanceStatusLoadedFromServer=true;
-    localStorage.setItem('chikokuBananaHolidays',JSON.stringify(Array.isArray(restored.holidays)?restored.holidays:[]));
-    renderCalendar();updateAttendanceButton();
-    setTimeout(openMorningSetupIfNeeded,250);
+    // ログイン直後は端末内の記録で先に画面を描画し、サーバーの出席履歴は裏で同期。
+    attendanceStatusLoadedFromServer=false;updateAttendanceButton();renderCalendar();
+    setTimeout(()=>{loadAttendanceSnapshot();},80);
+    setTimeout(openMorningSetupIfNeeded,120);
     return;
    }catch(restoreError){
     // 保存トークンが無効・別アカウントの場合だけ、通常のGoogleログインへ戻す。
