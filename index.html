@@ -468,7 +468,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 
 
 /* 利用規約リンク・モーダル */
-.terms-entry{position:relative;z-index:2;border:0;background:transparent;color:#8a8a8a;text-decoration:underline;text-underline-offset:3px;font-size:12px;padding:7px 14px;margin-top:2px}
+.legal-links{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:0;margin-top:2px;color:#8a8a8a;font-size:12px}.terms-entry{position:relative;z-index:2;border:0;background:transparent;color:#8a8a8a;text-decoration:underline;text-underline-offset:3px;font-size:12px;padding:7px 10px;margin-top:0}
 .terms-entry:focus-visible{outline:2px solid #777;border-radius:6px;outline-offset:2px}
 .terms-shade{position:fixed;inset:0;z-index:12000;display:none;align-items:center;justify-content:center;padding:16px;background:#1119}
 .terms-shade.open{display:flex}
@@ -490,7 +490,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
   <button class="start-button" onclick="googleSignIn()">Googleでログイン</button>
   <button type="button" class="install-entry" onclick="openInstallGuide()"><svg class="install-entry-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v7m-3.5-3.5h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>ホーム画面に追加する</span></button>
   <p class="hint" id="googleLoginMessage" role="status" style="text-align:center;margin-top:12px">Googleアカウントでログインして始めよう。</p>
-  <button type="button" class="terms-entry" onclick="openTerms()">利用規約</button>
+  <div class="legal-links"><button type="button" class="terms-entry" onclick="openTerms()">利用規約</button><span aria-hidden="true">│</span><button type="button" class="terms-entry" onclick="openPrivacyPolicy()">プライバシーポリシー</button></div>
 </section>
 
 <div id="termsModal" class="terms-shade" role="dialog" aria-modal="true" aria-labelledby="termsTitle" onclick="if(event.target===this)closeTerms()">
@@ -558,6 +558,82 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 
 運営者：[遅刻バナナ開発チーム]</div>
     <button type="button" class="terms-close" onclick="closeTerms()">閉じる</button>
+  </div>
+</div>
+
+<div id="privacyPolicyModal" class="terms-shade" role="dialog" aria-modal="true" aria-labelledby="privacyPolicyTitle" onclick="if(event.target===this)closePrivacyPolicy()">
+  <div class="terms-panel">
+    <h2 id="privacyPolicyTitle">プライバシーポリシー</h2>
+    <div class="terms-content">【プライバシーポリシー】
+
+遅刻バナナ開発チーム（以下「運営者」といいます）は、Webアプリ「遅刻バナナ」（以下「本サービス」といいます）における、ユーザーの個人情報の取扱いについて、以下のとおりプライバシーポリシー（以下「本ポリシー」といいます）を定めます。
+
+第1条（取得する情報および取得方法）
+
+運営者は、本サービスの提供にあたり、以下の情報を取得する場合があります。
+
+1. Googleログインを利用する際にGoogle社から提供される情報（ユーザー識別子（UID）、メールアドレス、表示名など）
+
+2. 特典（デジタルギフト券等）の交換申請時にユーザーが入力する送付先メールアドレス
+
+3. お問い合わせ時にユーザーが入力する情報
+
+4. 本サービスの利用状況に関する情報（アクセスログ、IPアドレス、ブラウザ情報、Cookieなど）
+
+第2条（利用目的）
+
+運営者が個人情報を収集・利用する目的は、以下のとおりです。
+
+1. 本サービスの提供・運営およびユーザー認証のため
+
+2. アプリ内通貨（コイン）の管理および不正利用の防止のため
+
+3. 特典（デジタルギフト券等）の送付および本人確認のため
+
+4. ユーザーからのお問い合わせに回答するため
+
+5. 利用規約に違反したユーザーや、不正・不当な目的でサービスを利用しようとするユーザーの特定をし、ご利用をお断りするため
+
+6. 本サービスの改善や新機能の開発、利用状況の分析のため
+
+第3条（個人情報の第三者提供）
+
+運営者は、次に掲げる場合を除いて、あらかじめユーザーの同意を得ることなく、第三者に個人情報を提供することはありません。
+
+1. 法令に基づく場合
+
+2. 人の生命、身体または財産の保護のために必要がある場合であって、本人の同意を得ることが困難であるとき
+
+3. 不正行為の調査や対応のために必要な場合
+
+第4条（広告の配信について）
+
+1. 本サービスでは、第三者配信の広告サービス（Google AdSense、忍者AdMaxなど）を利用しています。
+
+2. 広告配信事業者は、ユーザーの興味に応じた商品やサービスの広告を表示するため、本サービスや他サイトへのアクセスに関する情報「Cookie（クッキー）」（氏名、住所、メールアドレス、電話番号は含まれません）を使用することがあります。
+
+3. ユーザーは、ブラウザの設定によりCookieを無効にすることで、情報収集を拒否することができます。お使いのブラウザの設定をご確認ください。
+
+第5条（アクセス解析ツールについて）
+
+本サービスでは、サービスの向上と利用状況の把握のためにアクセス解析ツール（Googleアナリティクス等）を利用する場合があります。これらのツールはトラフィックデータの収集のためにCookieを使用しています。このデータは匿名で収集されており、個人を特定するものではありません。
+
+第6条（個人情報の管理）
+
+運営者は、取得した個人情報の漏洩、滅失または毀損の防止その他の個人情報の安全管理のために必要かつ適切な措置を講じます。
+
+第7条（プライバシーポリシーの変更）
+
+本ポリシーの内容は、法令その他本ポリシーに別段の定めのある事項を除いて、ユーザーに通知することなく変更することができるものとします。変更後のプライバシーポリシーは、本サービス上に掲示したときから効力を生じるものとします。
+
+第8条（お問い合わせ窓口）
+
+本ポリシーに関するお問い合わせは、本サービス内に設置しているお問い合わせフォームよりお願いいたします。
+
+制定日：2026年11月30日
+
+運営者：遅刻バナナ開発チーム</div>
+    <button type="button" class="terms-close" onclick="closePrivacyPolicy()">閉じる</button>
   </div>
 </div>
 
@@ -2488,8 +2564,27 @@ function closeTerms(){
   const trigger=document.querySelector('#start .terms-entry');
   if(trigger)trigger.focus();
 }
+function openPrivacyPolicy(){
+  const modal=document.getElementById('privacyPolicyModal');
+  if(!modal)return;
+  modal.classList.add('open');
+  document.body.style.overflow='hidden';
+  const close=modal.querySelector('.terms-close');
+  if(close)close.focus();
+}
+function closePrivacyPolicy(){
+  const modal=document.getElementById('privacyPolicyModal');
+  if(!modal)return;
+  modal.classList.remove('open');
+  document.body.style.overflow='';
+  const trigger=document.querySelector('#start .legal-links button:last-child');
+  if(trigger)trigger.focus();
+}
 document.addEventListener('keydown',function(event){
-  if(event.key==='Escape')closeTerms();
+  if(event.key==='Escape'){
+    closeTerms();
+    closePrivacyPolicy();
+  }
 });
 </script>
 </body>
