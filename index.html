@@ -890,6 +890,7 @@ window.chikokuFirebase = {
 };
 window.dispatchEvent(new Event("chikoku-firebase-ready"));
 </script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
 
 // ブラウザ標準の alert はスマホ内ブラウザで見落とされることがあるため、アプリ内ダイアログで表示する
@@ -1640,29 +1641,46 @@ async function handleScannedAttendanceQr(rawValue){
 }
 async function startAttendanceQrScanner(){
  const start=$('startQrScannerButton'),panel=$('qrScannerPanel'),video=$('attendanceQrVideo'),status=$('qrScannerStatus');
- // クリックした瞬間に画面へ反応を出し、失敗理由が無表示にならないようにする。
  if(panel)panel.style.display='block';
  if(status)status.textContent='カメラ機能を確認しています…';
  if(!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia!=='function'){
-  if(status)status.textContent='このページからカメラを利用できません。Safari/Chromeで https://saidaimo.github.io/chikoku-banana/ を直接開いて試してね。';
+  if(status)status.textContent='このページからカメラを利用できません。HTTPSのページをChrome/Safariで直接開いてね。';
   return;
  }
- if(typeof window.BarcodeDetector!=='function'){
-  if(status)status.textContent='このブラウザにはQR読み取り機能がありません。カメラは起動できてもQRを判定できないため、対応する読み取り機能が必要です。';
+ const useNative=typeof window.BarcodeDetector==='function';
+ const useJsQr=typeof window.jsQR==='function';
+ if(!useNative&&!useJsQr){
+  if(status)status.textContent='QR読み取り機能を読み込めませんでした。通信状態を確認してページを再読み込みしてね。';
   return;
  }
  try{
   if(start){start.disabled=true;start.textContent='カメラ起動中…';}
-  attendanceQrDetector=new window.BarcodeDetector({formats:['qr_code']});
+  if(useNative)attendanceQrDetector=new window.BarcodeDetector({formats:['qr_code']});
   attendanceQrStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
   if(!video)throw new Error('カメラ表示欄が見つかりません。');
   video.srcObject=attendanceQrStream;await video.play();attendanceQrScanActive=true;
   if(status)status.textContent='学校の画面に表示されたQRコードを枠内に映してね。';
+  const canvas=document.createElement('canvas');
+  const context=canvas.getContext('2d',{willReadFrequently:true});
   const scan=async()=>{
    if(!attendanceQrScanActive||attendanceQrScanBusy)return;
    if(video.readyState>=2){
-    try{const codes=await attendanceQrDetector.detect(video);if(codes&&codes.length){attendanceQrScanBusy=true;await handleScannedAttendanceQr(codes[0].rawValue);return;}}
-    catch(e){if(status)status.textContent='QRを読み取れません。カメラをQRに向けて、明るい場所でもう一度試してね。';}
+    try{
+     let raw='';
+     if(useNative){
+      const codes=await attendanceQrDetector.detect(video);
+      if(codes&&codes.length)raw=codes[0].rawValue||'';
+     }
+     if(!raw&&useJsQr){
+      const w=video.videoWidth,h=video.videoHeight;
+      if(w&&h){canvas.width=w;canvas.height=h;context.drawImage(video,0,0,w,h);
+       const frame=context.getImageData(0,0,w,h);
+       const result=window.jsQR(frame.data,w,h,{inversionAttempts:'attemptBoth'});
+       if(result&&result.data)raw=result.data;
+      }
+     }
+     if(raw){attendanceQrScanBusy=true;await handleScannedAttendanceQr(raw);return;}
+    }catch(e){if(status)status.textContent='QRを読み取り中… カメラをQRに向けてね。';}
    }
    if(attendanceQrScanActive)requestAnimationFrame(scan);
   };
