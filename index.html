@@ -580,6 +580,8 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 
 4. 本サービスの利用状況に関する情報（アクセスログ、IPアドレス、ブラウザ情報、Cookieなど）
 
+5. プッシュ通知を有効にした場合の通知配信用トークン、通知の有効・無効状態および通知送信記録
+
 第2条（利用目的）
 
 運営者が個人情報を収集・利用する目的は、以下のとおりです。
@@ -595,6 +597,8 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 5. 利用規約に違反したユーザーや、不正・不当な目的でサービスを利用しようとするユーザーの特定をし、ご利用をお断りするため
 
 6. 本サービスの改善や新機能の開発、利用状況の分析のため
+
+7. ユーザーが希望した場合に、朝の出発予定時刻に合わせたリマインダー通知を配信するため
 
 第3条（個人情報の第三者提供）
 
@@ -630,7 +634,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 
 本ポリシーに関するお問い合わせは、本サービス内に設置しているお問い合わせフォームよりお願いいたします。
 
-制定日：2026年11月30日
+制定日：2026年12月1日
 
 運営者：遅刻バナナ開発チーム</div>
     <button type="button" class="terms-close" onclick="closePrivacyPolicy()">閉じる</button>
@@ -934,6 +938,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getMessaging, getToken, deleteToken, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 const firebaseConfig = {
   apiKey: "AIzaSyB6uwm9CWQ8AW_1HOM4VCWL5GySZaAfW_0",
   authDomain: "chikoku-banana.firebaseapp.com",
@@ -947,6 +952,27 @@ const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 const authReady = new Promise(resolve => { const unsubscribe = onAuthStateChanged(auth, user => { unsubscribe(); resolve(user); }); });
+window.chikokuPush = {
+  enable: async () => {
+    if (!('serviceWorker' in navigator) || !('Notification' in window)) throw new Error('この環境ではプッシュ通知に対応していません。');
+    if (!(await isSupported())) throw new Error('このブラウザではプッシュ通知に対応していません。iPhoneではホーム画面に追加した遅刻バナナから開いてね。');
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') throw new Error('通知が許可されませんでした。ブラウザの通知設定を確認してください。');
+    const registration = await navigator.serviceWorker.register('./firebase-messaging-sw.js', {scope:'./'});
+    const messaging = getMessaging(app);
+    const token = await getToken(messaging, { vapidKey: 'BBjhHuMKY6FovFpeYdJ1vyP2XpzG-CQJbvODic_oKL4AsX6sf5SmxLXKKqVuPXP69OfB3YqW4x6AOO8fQXkk_Vk', serviceWorkerRegistration: registration });
+    if (!token) throw new Error('通知トークンを取得できませんでした。');
+    return {token, messaging};
+  },
+  disable: async () => {
+    const messaging = getMessaging(app);
+    const registration = await navigator.serviceWorker.register('./firebase-messaging-sw.js', {scope:'./'});
+    let token='';
+    try { token = await getToken(messaging, { vapidKey: 'BBjhHuMKY6FovFpeYdJ1vyP2XpzG-CQJbvODic_oKL4AsX6sf5SmxLXKKqVuPXP69OfB3YqW4x6AOO8fQXkk_Vk', serviceWorkerRegistration: registration }); } catch(e) {}
+    await deleteToken(messaging);
+    return token;
+  }
+};
 window.chikokuFirebase = {
   ready: authReady,
   currentUser: () => auth.currentUser,
@@ -2255,6 +2281,29 @@ async function saveMorningSetup(){
  }catch(e){err.textContent=e.message||'設定を保存できませんでした。';}
  finally{if(btn){btn.disabled=false;btn.textContent='保存する';}}
 }
+async function enableMorningPush(){
+ const btn=$('morningPushEnableButton');
+ if(!window.chikokuPush||!window.chikokuFirebase){alert('通知機能を読み込み中です。少し待ってからもう一度押してね。');return;}
+ if(btn){btn.disabled=true;btn.textContent='通知を設定中…';}
+ try{
+  await window.chikokuFirebase.ready;
+  const result=await window.chikokuPush.enable();
+  await gasRequest('saveMorningPushToken',{token:result.token,platform:/iPhone|iPad|iPod/.test(navigator.userAgent)?'ios':'web'});
+  if(btn)btn.textContent='🔔 出発通知はオンです';
+  alert('出発通知をオンにしたよ！設定した出発時刻の10分前に届くよ。');
+ }catch(e){alert(e.message||'通知を設定できませんでした。');if(btn)btn.textContent='🔔 出発通知をオンにする';}
+ finally{if(btn)btn.disabled=false;}
+}
+async function disableMorningPush(){
+ const btn=$('morningPushDisableButton');if(btn){btn.disabled=true;btn.textContent='停止中…';}
+ try{
+  await gasRequest('disableMorningPush',{});
+  if(window.chikokuPush)await window.chikokuPush.disable();
+  if($('morningPushEnableButton'))$('morningPushEnableButton').textContent='🔔 出発通知をオンにする';
+  alert('このアカウントへの出発通知を停止したよ。');
+ }catch(e){alert(e.message||'通知を停止できませんでした。');}
+ finally{if(btn){btn.disabled=false;btn.textContent='通知をオフにする';}}
+}
 function formatMorningClock(total){
  const n=((total%1440)+1440)%1440;
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
@@ -2539,6 +2588,9 @@ function closeInstallGuide(){document.getElementById('installGuide').classList.r
     <label for="morningPreparation">朝の準備にかかる時間（分）</label>
     <input id="morningPreparation" type="number" min="1" max="240" inputmode="numeric" placeholder="例：30">
 <p id="morningSetupError" class="hint" role="alert" style="color:#b42318;min-height:18px;margin-top:8px"></p>
+    <p class="hint" style="margin:12px 0 6px">出発予定時刻の10分前に、バナナくんから通知を受け取れるよ。</p>
+    <button type="button" class="secondary" id="morningPushEnableButton" onclick="enableMorningPush()" style="width:100%;margin-bottom:8px">🔔 出発通知をオンにする</button>
+    <button type="button" class="secondary" id="morningPushDisableButton" onclick="disableMorningPush()" style="width:100%;margin-bottom:10px">通知をオフにする</button>
     <div class="morning-setup-actions">
       <button type="button" class="secondary" onclick="closeMorningSetup()">あとで</button>
       <button type="button" class="primary" id="morningSaveButton" onclick="saveMorningSetup()">保存する</button>
