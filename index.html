@@ -270,6 +270,14 @@ body.attendance-flash{animation:jst-green-flash .85s ease-in-out}
 @media(prefers-reduced-motion:no-preference){#appAlertCard{animation:appAlertPop .16s ease-out}@keyframes appAlertPop{from{transform:translateY(8px) scale(.98);opacity:.6}to{transform:translateY(0) scale(1);opacity:1}}}
 
 
+/* 初回ガイド後の通知案内 */
+#firstPushOverlay{position:fixed;inset:0;z-index:100001;display:none;align-items:center;justify-content:center;padding:18px;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(safe-area-inset-bottom));background:rgba(12,25,44,.78);box-sizing:border-box}
+#firstPushOverlay.open{display:flex}
+#firstPushCard{width:min(430px,100%);box-sizing:border-box;background:var(--surface,#fffdf5);color:var(--text,#202b3b);border:2px solid var(--accent,#e4b82e);border-radius:24px;padding:24px;box-shadow:0 18px 70px rgba(0,0,0,.38);text-align:center}
+#firstPushEmoji{font-size:52px;line-height:1.3;margin:2px 0 10px}
+#firstPushTitle{font-size:22px;font-weight:900;margin:0 0 10px}
+#firstPushText{font-size:15px;line-height:1.8;margin:0 0 18px}
+#firstPushEnable,#firstPushLater{width:100%;min-height:46px;margin-top:8px}
 /* 初回アカウント作成時の操作ガイド */
 #onboardingOverlay{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;padding:18px;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(safe-area-inset-bottom));background:rgba(12,25,44,.76);box-sizing:border-box}
 #onboardingOverlay.open{display:flex}
@@ -935,6 +943,16 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
  </div>
 </div>
 
+<div id="firstPushOverlay" role="dialog" aria-modal="true" aria-labelledby="firstPushTitle" aria-describedby="firstPushText">
+ <div id="firstPushCard">
+  <div id="firstPushEmoji" aria-hidden="true">🔔🍌</div>
+  <h2 id="firstPushTitle">出発通知を設定しよう！</h2>
+  <p id="firstPushText">朝の出発時間が近づいたら、バナナくんがお知らせするよ。通知を受け取るには、下のボタンを押して許可してね。</p>
+  <button type="button" class="primary" id="firstPushEnable">🔔 通知を許可する</button>
+  <button type="button" class="secondary" id="firstPushLater">あとで設定する</button>
+ </div>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -953,10 +971,10 @@ const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 const authReady = new Promise(resolve => { const unsubscribe = onAuthStateChanged(auth, user => { unsubscribe(); resolve(user); }); });
 window.chikokuPush = {
-  enable: async () => {
+  enable: async (permissionRequest=null) => {
     if (!('serviceWorker' in navigator) || !('Notification' in window)) throw new Error('この環境ではプッシュ通知に対応していません。');
     if (!(await isSupported())) throw new Error('このブラウザではプッシュ通知に対応していません。iPhoneではホーム画面に追加した遅刻バナナから開いてね。');
-    const permission = await Notification.requestPermission();
+    const permission = await (permissionRequest || Notification.requestPermission());
     if (permission !== 'granted') throw new Error('通知が許可されませんでした。ブラウザの通知設定を確認してください。');
     const registration = await navigator.serviceWorker.register('./firebase-messaging-sw.js', {scope:'./'});
     const messaging = getMessaging(app);
@@ -1537,17 +1555,27 @@ function renderOnboardingStep(){
  $('onboardingSkip').style.display=onboardingIndex===onboardingSteps.length-1?'none':'';
 }
 function startOnboardingIfNeeded(isNewAccount){
- if(!isNewAccount)return;
- try{if(localStorage.getItem(onboardingStorageKey())==='1')return;}catch(e){}
+ if(!isNewAccount){showFirstPushPromptIfNeeded();return;}
+ try{if(localStorage.getItem(onboardingStorageKey())==='1'){showFirstPushPromptIfNeeded();return;}}catch(e){}
  onboardingIndex=0;renderOnboardingStep();$('onboardingOverlay').classList.add('open');
 }
 function nextOnboardingStep(){
  if(onboardingIndex<onboardingSteps.length-1){onboardingIndex++;renderOnboardingStep();}
  else finishOnboarding();
 }
+function firstPushPromptStorageKey(){const id=getIdentity();return 'chikokuBananaFirstPushPromptSeen_'+String(id?.ownerId||'unknown');}
+function showFirstPushPromptIfNeeded(){
+ try{if(localStorage.getItem(firstPushPromptStorageKey())==='1')return;}catch(e){}
+ const overlay=$('firstPushOverlay');if(overlay)overlay.classList.add('open');
+}
+function closeFirstPushPrompt(){
+ try{localStorage.setItem(firstPushPromptStorageKey(),'1');}catch(e){}
+ $('firstPushOverlay')?.classList.remove('open');
+}
 function finishOnboarding(){
  try{localStorage.setItem(onboardingStorageKey(),'1');}catch(e){}
  $('onboardingOverlay').classList.remove('open');
+ showFirstPushPromptIfNeeded();
 }
 
 async function saveProfile(){
@@ -2281,13 +2309,16 @@ async function saveMorningSetup(){
  }catch(e){err.textContent=e.message||'設定を保存できませんでした。';}
  finally{if(btn){btn.disabled=false;btn.textContent='保存する';}}
 }
-async function enableMorningPush(){
- const btn=$('morningPushEnableButton');
+async function enableMorningPush(buttonOverride=null){
+ const btn=buttonOverride||$('morningPushEnableButton');
  if(!window.chikokuPush||!window.chikokuFirebase){alert('通知機能を読み込み中です。少し待ってからもう一度押してね。');return;}
  if(btn){btn.disabled=true;btn.textContent='通知を設定中…';}
+ // 通知許可の要求はクリック直後に開始し、iOS等のユーザー操作条件を満たす。
+ let permissionRequest=null;
+ try{if('Notification' in window)permissionRequest=Notification.requestPermission();}catch(e){}
  try{
   await window.chikokuFirebase.ready;
-  const result=await window.chikokuPush.enable();
+  const result=await window.chikokuPush.enable(permissionRequest);
   await gasRequest('saveMorningPushToken',{token:result.token,platform:/iPhone|iPad|iPod/.test(navigator.userAgent)?'ios':'web'});
   if(btn)btn.textContent='🔔 出発通知はオンです';
   alert('出発通知をオンにしたよ！設定した出発時刻の10分前に届くよ。');
@@ -2304,6 +2335,14 @@ async function disableMorningPush(){
  }catch(e){alert(e.message||'通知を停止できませんでした。');}
  finally{if(btn){btn.disabled=false;btn.textContent='通知をオフにする';}}
 }
+// 初回ガイド直後の通知案内。許可要求は必ずユーザーのボタン操作から実行する。
+$('firstPushEnable')?.addEventListener('click',async()=>{
+ const btn=$('firstPushEnable');if(btn){btn.disabled=true;btn.textContent='通知を設定中…';}
+ closeFirstPushPrompt();
+ await enableMorningPush(btn);
+});
+$('firstPushLater')?.addEventListener('click',()=>closeFirstPushPrompt());
+
 function formatMorningClock(total){
  const n=((total%1440)+1440)%1440;
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
