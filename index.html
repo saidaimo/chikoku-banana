@@ -1182,6 +1182,9 @@ function showScreen(id){
  if(id==='developer'&&!developerUnlocked){id='profile'}
  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
  const target=$(id);if(!target){console.warn('画面が見つかりません:',id);return}target.classList.add('active');
+ // ホーム画面への遷移経路（自動ログイン・Googleログイン・通常ナビ）に関係なく、
+ // 朝の準備と学校の天気データを必ず読み込む。
+ if(id==='home')setTimeout(()=>{if(typeof openMorningSetupIfNeeded==='function')openMorningSetupIfNeeded();},0);
  const pages=['home','friends','search','profile','calendar','ranking'];
  $('bottomNav').classList.toggle('hidden',!pages.includes(id));
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
@@ -1704,7 +1707,7 @@ function refreshProfile(){
 function go(page){
  if(page==='search'){['searchNickname','searchCode'].forEach(id=>{const el=$(id);if(el)el.value=''});const rc=$('resultCount');if(rc)rc.textContent='検索結果（0件）';const sh=$('searchHeading');if(sh)sh.textContent='検索結果がありません';const sm=$('searchMessage');if(sm)sm.textContent='ユーザー名とフレンドコード4桁を入力してください。';}
  if(!profile){showScreen('register');renderRegisterIcons();return}
- refreshProfile();showScreen(page);if(page==='home')setTimeout(openMorningSetupIfNeeded,180);
+ refreshProfile();showScreen(page);
  // フレンド画面を開いたタイミングで、サーバーから承認済みフレンドを必ず再取得する。
  if(page==='friends'){
   const listTab=document.querySelector('#friends .tabs .tab');
@@ -2304,6 +2307,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopJstCloc
 let morningWeatherTimer=null;
 let morningBoundaryTimer=null;
 let morningPlanState=null;
+let morningSetupLoadInFlight=false;
 let morningPushEnabled=false;
 let morningWeatherState={loaded:false,rain:false,pop:null,error:false};
 function updateMorningPushButton(){
@@ -2508,7 +2512,8 @@ function scheduleMorningBoundaryRefresh(){
  },delay);
 }
 async function openMorningSetupIfNeeded(){
- if(!profile||!$('home')?.classList.contains('active'))return;
+ if(!profile||!$('home')?.classList.contains('active')||morningSetupLoadInFlight)return;
+ morningSetupLoadInFlight=true;
  // 前回の設定・天気を先に表示。サーバー通信の完了をホーム画面の表示条件にしない。
  const cached=readMorningPlanCache();
  if(cached){
@@ -2521,7 +2526,7 @@ async function openMorningSetupIfNeeded(){
   else{renderMorningPlan();updateMorningWeatherView();startMorningWeatherTimer();}
  }catch(e){
   if(!cached){$('morningWeatherIcon').textContent='⚠️';$('morningWeatherText').textContent='天気予報を取得できません';$('morningRainProbability').textContent='';$('morningWeatherUpdated').textContent='取得エラー：'+String(e&&e.message?e.message:'通信に失敗しました').slice(0,90);}
- }
+ }finally{morningSetupLoadInFlight=false;}
 }
 
 function clearFreshAccountLocalData(){
