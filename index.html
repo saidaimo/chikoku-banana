@@ -1505,26 +1505,30 @@ function renderRegisterIcons(){
  renderIcons('registerAvatars',selectedIcon,icon=>{selectedIcon=icon;renderRegisterIcons()});
 }
 async function startApp(){
- // 登録・ログイン時に保存した端末セッションを使い、通常の再訪問では再ログイン不要。
- // 明示的に「サインアウト」を押した場合だけセッションを削除する。
+ // 保存済みの本人セッションとプロフィールがあれば、通信を待たずにホームを先に表示する。
+ // サーバー確認・最新データ同期は画面表示後にバックグラウンドで行う。
  const identity=getIdentity();
  if(identity){
-  // 保存済みセッションをサーバーで確認。正しければ同じ端末では自動ログイン。
+  const cachedProfile=loadProfile();
+  if(cachedProfile){
+   profile=cachedProfile;applyTheme();refreshProfile();showScreen('home');
+   attendanceStatusLoadedFromServer=false;updateAttendanceButton();
+   setTimeout(async()=>{
+    try{
+     const r=await gasRequest('getProfileFast');
+     if(r.profile){profile=r.profile;persist();applyTheme();refreshProfile();syncServerProfile();}
+     else {setGoogleMessage('保存済みログイン情報を確認できませんでした。Googleログインから入り直してね。');}
+    }catch(e){console.warn('バックグラウンドでのログイン確認:',e);}
+   },0);
+   return;
+  }
+  // 端末にプロフィールがない場合だけ、従来どおりサーバーから取得して表示する。
   try{
    const r=await gasRequest('getProfileFast');
-   if(r.profile){
-    profile=r.profile;persist();applyTheme();refreshProfile();showScreen('home');
-    attendanceStatusLoadedFromServer=false;updateAttendanceButton();
-    // 自動ログインでも重い履歴同期はホーム表示後に行う。
-    setTimeout(()=>{syncServerProfile();},30);
-    return;
-   }
+   if(r.profile){profile=r.profile;persist();applyTheme();refreshProfile();showScreen('home');attendanceStatusLoadedFromServer=false;updateAttendanceButton();setTimeout(()=>syncServerProfile(),30);return;}
    throw new Error('保存済みログイン情報を確認できませんでした。');
   }catch(e){
-   // セッションが無効でも新規登録画面へは送らず、既存アカウントのログインを案内。
-   // 通信失敗など一時的なエラーで保存済みの端末セッションを消さない。再読み込みで自動ログインを再試行できる。
-   renderRegisterIcons();
-   showScreen('login');
+   renderRegisterIcons();showScreen('login');
    const msg=$('loginMessage');
    if(msg)msg.textContent='自動ログインを確認できませんでした。通信を確認して再読み込みしてね。保存済み情報は端末に残しています。';
    return;
@@ -2470,7 +2474,7 @@ function updateMorningWeatherView(){
   icon.textContent='？';text.textContent='天気地域の設定待ち';prob.textContent='';updated.textContent='登校時刻は登録済みです。天気地域の設定後に予報を表示します。';return;
  }
  const w=cfg.weather||{};
- if(!w.available){icon.textContent='？';text.textContent='天気予報を取得できません';prob.textContent='';updated.textContent='';return;}
+ if(!w.available){icon.textContent='？';text.textContent='天気予報を取得できません';prob.textContent='';updated.textContent=cfg.weatherError?('取得エラー：'+String(cfg.weatherError).slice(0,90)):'予報を取得中です。少し待って再読み込みしてね。';return;}
  const rain=!!w.isRain;icon.textContent=rain?'🌧️':'☀️';text.textContent=rain?'雨の予報':'雨の可能性は低め';
  prob.textContent='降水確率 '+w.pop+'%';updated.textContent=w.isStale?'前回の予報を表示中（更新待ち）':'';
 }
