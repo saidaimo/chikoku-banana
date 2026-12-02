@@ -106,7 +106,7 @@ button{cursor:pointer}
 #appTour .tour-actions{display:flex;align-items:center;gap:8px}
 #appTour .tour-skip{border:0;background:transparent;color:#555;font-weight:800;padding:10px 8px}
 #appTour .tour-next{margin-left:auto;border:0;border-radius:999px;background:#171717;color:#fff;font-weight:900;padding:11px 20px}
-body.tour-running{overflow:hidden}
+body.tour-running{overflow-x:hidden}
 
 .notification-card-title{font-size:16px;font-weight:900;margin:0 0 5px;overflow-wrap:anywhere}
 .notification-card-date{font-size:12px;color:var(--muted);font-weight:800;margin-bottom:8px}
@@ -1238,6 +1238,15 @@ const appTourSteps=[
  {selector:'.help-button',title:'使い方',copy:'この？ボタンを押すと、いつでも使い方を見直せるよ。'}
 ];
 let appTourIndex=0;
+function revealAppTourTarget(){
+ const step=appTourSteps[appTourIndex];let target=null;
+ try{target=document.querySelector(step.selector)}catch(e){}
+ if(!target||!target.getClientRects().length)return;
+ const r=target.getBoundingClientRect(),margin=76;
+ if(r.top < margin || r.bottom > innerHeight-margin){
+  try{target.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});}catch(e){target.scrollIntoView();}
+ }
+}
 function positionAppTour(){
  const root=$('appTour');if(!root||!root.classList.contains('active'))return;
  const step=appTourSteps[appTourIndex];let target=null;try{target=document.querySelector(step.selector)}catch(e){}
@@ -1255,9 +1264,12 @@ function positionAppTour(){
 function startAppTour(){
  if(!$('home')?.classList.contains('active'))showScreen('home');
  appTourIndex=0;document.body.classList.add('tour-running');$('appTour').classList.add('active');
- requestAnimationFrame(positionAppTour);
+ revealAppTourTarget();requestAnimationFrame(()=>requestAnimationFrame(positionAppTour));
 }
-function nextAppTourStep(){if(appTourIndex>=appTourSteps.length-1){endAppTour();return;}appTourIndex++;positionAppTour();}
+function nextAppTourStep(){
+ if(appTourIndex>=appTourSteps.length-1){endAppTour();return;}
+ appTourIndex++;revealAppTourTarget();requestAnimationFrame(()=>requestAnimationFrame(positionAppTour));
+}
 function endAppTour(){const root=$('appTour');if(root)root.classList.remove('active');document.body.classList.remove('tour-running');}
 window.addEventListener('resize',()=>{if($('appTour')?.classList.contains('active'))positionAppTour()});
 window.addEventListener('scroll',()=>{if($('appTour')?.classList.contains('active'))positionAppTour()},{passive:true});
