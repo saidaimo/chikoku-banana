@@ -480,11 +480,21 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 .terms-entry:focus-visible{outline:2px solid #777;border-radius:6px;outline-offset:2px}
 .terms-shade{position:fixed;inset:0;z-index:12000;display:none;align-items:center;justify-content:center;padding:16px;background:#1119}
 .terms-shade.open{display:flex}
-.terms-panel{width:min(100%,560px);max-height:min(88vh,760px);overflow:auto;background:#fff;color:#252525;border-radius:16px;padding:20px;box-shadow:0 14px 44px #0004;text-align:left;overscroll-behavior:contain}
+.terms-panel{width:min(100%,560px);height:min(88vh,760px);max-height:min(88vh,760px);display:flex;flex-direction:column;overflow:hidden;background:#fff;color:#252525;border-radius:16px;padding:20px;box-shadow:0 14px 44px #0004;text-align:left;overscroll-behavior:contain}
+@supports(height:88dvh){.terms-panel{height:min(88dvh,760px);max-height:min(88dvh,760px)}}
 .terms-panel h2{font-size:20px;margin:0 0 16px;text-align:center}
-.terms-content{font-size:13px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
-.terms-close{position:sticky;bottom:0;width:100%;margin-top:16px;padding:12px;border:0;border-radius:10px;background:#777;color:#fff;font-weight:800}
+.terms-content{font-size:13px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 3px 12px}
+.terms-close{position:static;flex:0 0 auto;width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:#777;color:#fff;font-weight:800}
+#morningSetupError:empty{display:none}
+#morningSetupError:not(:empty){min-height:0!important}
 
+
+/* 空の案内・結果メッセージ欄は、表示する文章がない間は隠す */
+.hint:empty,
+[role="status"]:empty,
+[role="alert"]:empty {
+  display: none !important;
+}
 </style>
 </head>
 <body data-theme="banana">
@@ -1539,11 +1549,12 @@ function randomFriendCode(){
 // 新規アカウント作成時だけ表示する操作ガイド。完了状態はアカウントごとに端末へ保存。
 const onboardingSteps=[
  {emoji:'🍌',title:'遅刻バナナへようこそ！',text:'毎日の登校を記録して、バナナを集めるアプリだよ。\nまずは基本の使い方を紹介するね。'},
- {emoji:'⏰',title:'① 出席する',text:'ホーム画面の「QRコードで出席」から、学校の画面に表示されたQRコードを読み取ろう。\n8:25より前なら「登校」、8:25以降なら「遅刻」として記録されるよ。出席は1日1回まで！'},
- {emoji:'📅',title:'② カレンダーで確認',text:'カレンダーでは、日ごとの登校・遅刻の記録を確認できるよ。\n毎日の積み重ねを振り返ってみよう！'},
- {emoji:'🍌',title:'③ バナナと連続記録',text:'時間内に登校するとバナナをゲット！\n連続登校の日数もホーム画面に表示されるよ。'},
- {emoji:'👥',title:'④ フレンド・ランキング',text:'フレンドコードで友達を追加できるよ。\n友達にバナナを贈ったり、ランキングで競ったりしてみよう！'},
- {emoji:'🌳',title:'⑤ 自分好みに楽しもう',text:'「バナナの木」やプロフィールから、集めたバナナやテーマなどを確認できるよ。\nこれで説明はおしまい！遅刻バナナを楽しんでね。'}
+ {emoji:'⏰',title:'① 出席する',text:'ホーム画面の「QRコードで出席」から、学校の画面に表示されたQRコードを読み取ろう。\n学校の登校時刻より前なら「登校」、時刻以降なら「遅刻」として記録されるよ。出席は1日1回まで！'},
+ {emoji:'🌅',title:'② 朝の準備',text:'「朝の準備」では、通学で使う交通手段、学校までの通学時間、朝の準備にかかる時間を設定できるよ。\n設定すると、天気や雨の日の移動時間も考慮して、目安の起床時刻と出発時刻を表示するよ。\n出発通知をオンにすると、出発予定時刻の10分前にバナナくんからお知らせが届くよ！'},
+ {emoji:'📅',title:'③ カレンダーで確認',text:'カレンダーでは、日ごとの登校・遅刻の記録を確認できるよ。\n毎日の積み重ねを振り返ってみよう！'},
+ {emoji:'🍌',title:'④ バナナと連続記録',text:'時間内に登校するとバナナをゲット！\n連続登校の日数もホーム画面に表示されるよ。'},
+ {emoji:'👥',title:'⑤ フレンド・ランキング',text:'フレンドコードで友達を追加できるよ。\n友達にバナナを贈ったり、ランキングで競ったりしてみよう！'},
+ {emoji:'🌳',title:'⑥ 自分好みに楽しもう',text:'「バナナの木」やプロフィールから、集めたバナナやテーマなどを確認できるよ。\nこれで説明はおしまい！遅刻バナナを楽しんでね。'}
 ];
 let onboardingIndex=0;
 function onboardingStorageKey(){const id=getIdentity();return 'chikokuBananaOnboardingDone_'+String(id?.ownerId||'unknown');}
@@ -1553,6 +1564,18 @@ function renderOnboardingStep(){
  $('onboardingProgress').innerHTML=onboardingSteps.map((_,i)=>'<span class="'+(i===onboardingIndex?'current':'')+'"></span>').join('');
  $('onboardingNext').textContent=onboardingIndex===onboardingSteps.length-1?'はじめる！':'次へ';
  $('onboardingSkip').style.display=onboardingIndex===onboardingSteps.length-1?'none':'';
+ // 説明やボタンが画面の下にはみ出す場合、カード内を自動スクロールして操作部分を見えるようにする。
+ const card=$('onboardingCard'),actions=$('onboardingActions');
+ if(card){
+  card.scrollTop=0;
+  requestAnimationFrame(()=>{
+   const currentCard=$('onboardingCard'),currentActions=$('onboardingActions');
+   if(!currentCard||!currentActions)return;
+   const cardRect=currentCard.getBoundingClientRect(),actionsRect=currentActions.getBoundingClientRect();
+   const overflow=actionsRect.bottom-(cardRect.bottom-12);
+   if(overflow>0)currentCard.scrollTo({top:Math.min(currentCard.scrollHeight-currentCard.clientHeight,currentCard.scrollTop+overflow),behavior:'smooth'});
+  });
+ }
 }
 function startOnboardingIfNeeded(isNewAccount){
  if(!isNewAccount){showFirstPushPromptIfNeeded();return;}
@@ -2640,7 +2663,7 @@ function closeInstallGuide(){document.getElementById('installGuide').classList.r
     <input id="morningCommute" type="number" min="1" max="240" inputmode="numeric" placeholder="例：60">
     <label for="morningPreparation">朝の準備にかかる時間（分）</label>
     <input id="morningPreparation" type="number" min="1" max="240" inputmode="numeric" placeholder="例：30">
-<p id="morningSetupError" class="hint" role="alert" style="color:#b42318;min-height:18px;margin-top:8px"></p>
+<p id="morningSetupError" class="hint" role="alert" style="color:#b42318;margin-top:8px"></p>
     <p class="hint" style="margin:12px 0 6px">出発予定時刻の10分前に、バナナくんから通知を受け取れるよ。</p>
     <button type="button" class="secondary" id="morningPushToggleButton" onclick="toggleMorningPush()" aria-pressed="false" style="width:100%;margin-bottom:10px">🔔 通知をオンにする</button>
     <div class="morning-setup-actions">
