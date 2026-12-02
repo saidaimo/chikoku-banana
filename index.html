@@ -1461,18 +1461,40 @@ async function renderFriendRanking(data=null){
  }
 }
 
+function rankingCacheKey(){
+ const id=getIdentity()||{},p=profile||loadProfile()||{};
+ const account=String(p.code||id.ownerId||id.uid||'guest');
+ return 'chikokuBananaRankingCache:v1:'+account;
+}
+function compactRankingCache(result){
+ const compactList=list=>(Array.isArray(list)?list:[]).slice(0,50).map(x=>{
+  const y={...x};delete y.avatarData;return y;
+ });
+ return {savedAt:Date.now(),globalRanking:{ranking:compactList(result.globalRanking?.ranking),myEntry:result.globalRanking?.myEntry?{...result.globalRanking.myEntry}:null},friendRanking:{ranking:compactList(result.friendRanking?.ranking)}};
+}
 async function renderRankingBundle(){
+ const key=rankingCacheKey();
+ // 前回の表示結果を先に描画。サーバー更新中もランキング画面を空白にしない。
+ try{
+  const cached=JSON.parse(localStorage.getItem(key)||'null');
+  if(cached&&cached.globalRanking&&cached.friendRanking){
+   await Promise.all([renderRanking(cached.globalRanking),renderFriendRanking(cached.friendRanking)]);
+   const note=document.createElement('div');note.className='hint';note.style.cssText='font-size:10px;text-align:center;margin:4px 0 8px';note.textContent='最新情報を確認中…';
+   const screen=$('ranking');if(screen)screen.insertBefore(note,screen.firstChild?.nextSibling||screen.firstChild);
+  }
+ }catch(e){console.warn('ランキング保存データの読み込みをスキップ:',e);}
  try{
   const result=await gasRequest('rankingBundle');
-  await Promise.all([
-   renderRanking(result.globalRanking),
-   renderFriendRanking(result.friendRanking)
-  ]);
+  try{localStorage.setItem(key,JSON.stringify(compactRankingCache(result)));}catch(e){console.warn('ランキングの一時保存をスキップ:',e);}
+  document.querySelectorAll('#ranking > .hint').forEach(el=>{if(el.textContent==='最新情報を確認中…')el.remove();});
+  await Promise.all([renderRanking(result.globalRanking),renderFriendRanking(result.friendRanking)]);
  }catch(e){
-  const message='ランキングを取得できませんでした。 '+(e&&e.message?e.message:String(e));
-  ['localRanking','friendRanking'].forEach(id=>{
-   const el=$(id);if(el){el.textContent=message;el.removeAttribute('aria-busy');}
-  });
+  document.querySelectorAll('#ranking > .hint').forEach(el=>{if(el.textContent==='最新情報を確認中…')el.remove();});
+  const hasVisible=['localRanking','friendRanking'].some(id=>{const el=$(id);return el&&el.children.length>0&& !/読み込み中/.test(el.textContent);});
+  if(!hasVisible){
+   const message='ランキングを取得できませんでした。 '+(e&&e.message?e.message:String(e));
+   ['localRanking','friendRanking'].forEach(id=>{const el=$(id);if(el){el.textContent=message;el.removeAttribute('aria-busy');}});
+  }else console.warn('ランキングの最新情報を取得できませんでした。保存済み表示を維持します。',e);
  }
 }
 
