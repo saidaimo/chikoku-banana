@@ -1466,9 +1466,28 @@ async function renderFriendRanking(data=null){
  }
 }
 
+async function refreshRankingIdentity(){
+ // 別端末でログインした際にサーバー側の認証トークンが更新されていた場合、
+ // Firebaseで本人確認して、この端末の保存済みトークンを安全に再発行する。
+ const user=window.chikokuFirebase&&window.chikokuFirebase.currentUser?window.chikokuFirebase.currentUser():null;
+ if(!user)throw new Error('ログイン情報の更新が必要です。タイトル画面からGoogleでログインし直してください。');
+ const idToken=await user.getIdToken(true);
+ const refreshed=await gasRequest('googleLogin',{idToken});
+ if(!refreshed||!refreshed.found||!refreshed.identity)throw new Error('Googleアカウントと登録情報を確認できませんでした。');
+ localStorage.setItem(identityKey,JSON.stringify(refreshed.identity));
+ gasReadCache.clear();
+ if(refreshed.profile){profile={...refreshed.profile};persist();applyTheme();refreshProfile();}
+}
 async function renderRankingBundle(){
  try{
-  const result=await gasRequest('rankingBundle');
+  let result;
+  try{
+   result=await gasRequest('rankingBundle');
+  }catch(firstError){
+   if(!/認証に失敗|アカウント認証|サーバー登録が必要/.test(String(firstError&&firstError.message||firstError)))throw firstError;
+   await refreshRankingIdentity();
+   result=await gasRequest('rankingBundle');
+  }
   await Promise.all([
    renderRanking(result.globalRanking),
    renderFriendRanking(result.friendRanking)
@@ -2013,7 +2032,7 @@ function ensureRequestRefreshButton(){
  const box=$('requestEmpty');if(!box)return;
  box.style.position='relative';
  let btn=$('requestRefreshButton');
- if(!btn){btn=document.createElement('button');btn.id='requestRefreshButton';btn.className='secondary';btn.textContent='↻ 更新';btn.style.cssText='position:absolute;top:10px;right:10px;z-index:2;padding:6px 10px;font-size:13px;white-space:nowrap';btn.onclick=refreshFriendView;box.appendChild(btn);}
+ if(!btn){btn=document.createElement('button');btn.id='requestRefreshButton';btn.className='secondary';btn.textContent='↻ 更新';btn.style.cssText='position:absolute;top:10px;left:10px;right:10px;width:auto;max-width:calc(100% - 20px);box-sizing:border-box;margin:0;z-index:2;padding:6px 10px;font-size:13px;white-space:nowrap';btn.onclick=refreshFriendView;box.appendChild(btn);}
 }
 
 let friendListCache=[];
