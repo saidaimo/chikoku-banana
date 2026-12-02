@@ -458,13 +458,13 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 .morning-updated{font-size:10px;color:var(--muted);padding:0 2px}
 .morning-setup-modal{position:fixed;inset:0;background:#17171788;display:none;align-items:center;justify-content:center;padding:16px;z-index:10020}
 .morning-setup-modal.open{display:flex}
-.morning-setup-card{width:min(100%,430px);max-height:90vh;overflow:auto;background:var(--surface);color:var(--ink);border-radius:18px;padding:19px;box-shadow:0 12px 38px #0003}
+.morning-setup-card{width:min(100%,430px);max-height:94vh;overflow:auto;background:var(--surface);color:var(--ink);border-radius:18px;padding:15px;box-shadow:0 12px 38px #0003}
 .morning-setup-card h2{font-size:20px;margin:0 0 7px}
-.morning-setup-card .hint{margin:0 0 14px}
+.morning-setup-card .hint{margin:0 0 8px}
 .morning-school-config{display:grid;grid-template-columns:1fr;gap:3px;padding:10px 12px;margin:10px 0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .morning-school-config-label{font-size:11px;color:var(--muted);font-weight:700;margin-top:3px}
 .morning-school-config strong{font-size:14px;font-weight:800}
-.morning-setup-card label{display:block;font-size:13px;font-weight:800;margin:12px 0 6px}
+.morning-setup-card label{display:block;font-size:13px;font-weight:800;margin:8px 0 5px}
 .morning-setup-card input,.morning-setup-card select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--surface);color:var(--ink)}
 .morning-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .morning-method{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:9px 3px;font-size:12px;font-weight:750}
@@ -2272,13 +2272,22 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopJstCloc
 let morningWeatherTimer=null;
 let morningBoundaryTimer=null;
 let morningPlanState=null;
+let morningPushEnabled=false;
 let morningWeatherState={loaded:false,rain:false,pop:null,error:false};
+function updateMorningPushButton(){
+ const btn=$('morningPushToggleButton');if(!btn)return;
+ btn.textContent=morningPushEnabled?'🔕 通知をオフにする':'🔔 通知をオンにする';
+ btn.setAttribute('aria-pressed',morningPushEnabled?'true':'false');
+}
+async function refreshMorningPushStatus(){
+ try{const result=await gasRequest('getMorningPushStatus');morningPushEnabled=!!result.enabled;}
+ catch(e){console.warn('通知状態を取得できませんでした',e);}
+ updateMorningPushButton();
+}
 function openMorningSetup(){
  // ホーム表示時に読み込んだmorningPlanStateを再利用し、設定画面を即時表示する。
  // 毎回GASへ通信するとモーダル表示が遅くなるため、ここでは再取得しない。
  const old=morningPlanState||{};
- $('morningSchoolName').textContent=profile?.school||'学校未設定';
- $('morningSchoolStartText').textContent=old.schoolStartTime?old.schoolStartTime:'管理者設定待ち';
  $('morningCommute').value=old.commuteMinutes??'';
  $('morningPreparation').value=old.preparationMinutes??'';
  document.querySelectorAll('input[name="morningMethod"]').forEach(x=>x.checked=(old.methods||[]).includes(x.value));
@@ -2310,7 +2319,7 @@ async function saveMorningSetup(){
  finally{if(btn){btn.disabled=false;btn.textContent='保存する';}}
 }
 async function enableMorningPush(buttonOverride=null){
- const btn=buttonOverride||$('morningPushEnableButton');
+ const btn=buttonOverride||$('morningPushToggleButton');
  if(!window.chikokuPush||!window.chikokuFirebase){alert('通知機能を読み込み中です。少し待ってからもう一度押してね。');return;}
  if(btn){btn.disabled=true;btn.textContent='通知を設定中…';}
  // 通知許可の要求はクリック直後に開始し、iOS等のユーザー操作条件を満たす。
@@ -2320,20 +2329,25 @@ async function enableMorningPush(buttonOverride=null){
   await window.chikokuFirebase.ready;
   const result=await window.chikokuPush.enable(permissionRequest);
   await gasRequest('saveMorningPushToken',{token:result.token,platform:/iPhone|iPad|iPod/.test(navigator.userAgent)?'ios':'web'});
-  if(btn)btn.textContent='🔔 出発通知はオンです';
+  morningPushEnabled=true;updateMorningPushButton();
+  if(buttonOverride)btn.textContent='通知を設定しました';
   alert('出発通知をオンにしたよ！設定した出発時刻の10分前に届くよ。');
- }catch(e){alert(e.message||'通知を設定できませんでした。');if(btn)btn.textContent='🔔 出発通知をオンにする';}
+ }catch(e){alert(e.message||'通知を設定できませんでした。');if(buttonOverride&&btn)btn.textContent='🔔 通知を許可する';updateMorningPushButton();}
  finally{if(btn)btn.disabled=false;}
 }
 async function disableMorningPush(){
- const btn=$('morningPushDisableButton');if(btn){btn.disabled=true;btn.textContent='停止中…';}
+ const btn=$('morningPushToggleButton');if(btn){btn.disabled=true;btn.textContent='停止中…';}
  try{
   await gasRequest('disableMorningPush',{});
   if(window.chikokuPush)await window.chikokuPush.disable();
-  if($('morningPushEnableButton'))$('morningPushEnableButton').textContent='🔔 出発通知をオンにする';
+  morningPushEnabled=false;updateMorningPushButton();
   alert('このアカウントへの出発通知を停止したよ。');
- }catch(e){alert(e.message||'通知を停止できませんでした。');}
- finally{if(btn){btn.disabled=false;btn.textContent='通知をオフにする';}}
+ }catch(e){alert(e.message||'通知を停止できませんでした。');updateMorningPushButton();}
+ finally{if(btn)btn.disabled=false;}
+}
+async function toggleMorningPush(){
+ if(morningPushEnabled)await disableMorningPush();
+ else await enableMorningPush();
 }
 // 初回ガイド直後の通知案内。許可要求は必ずユーザーのボタン操作から実行する。
 $('firstPushEnable')?.addEventListener('click',async()=>{
@@ -2354,6 +2368,7 @@ function applyMorningPlan(plan){morningPlanState=plan||null;const w=plan&&plan.w
 async function loadMorningPlan(){
  const r=await gasRequest('getMorningPlan');
  applyMorningPlan(r);writeMorningPlanCache(r);
+ refreshMorningPushStatus();
  return r;
 }
 function getMorningTargetDate(){
@@ -2614,22 +2629,20 @@ function closeInstallGuide(){document.getElementById('installGuide').classList.r
 <div id="morningSetupModal" class="morning-setup-modal" role="dialog" aria-modal="true" aria-labelledby="morningSetupTitle">
   <div class="morning-setup-card">
     <h2 id="morningSetupTitle">朝の準備を設定しよう</h2>
-    <p class="hint">学校の登校時刻と通学方法から、起きる時間・家を出る時間を計算するよ。</p>
-    <div class="morning-school-config"><span class="morning-school-config-label">プロフィールの学校</span><strong id="morningSchoolName">—</strong><span class="morning-school-config-label">学校の登校時刻（管理者設定）</span><strong id="morningSchoolStartText">読み込み中…</strong></div>
-    <label for="morningCommute">登校にかかる時間（分）</label>
-    <input id="morningCommute" type="number" min="1" max="240" inputmode="numeric" placeholder="例：60">
+    <p class="hint">通学方法と時間を設定して、朝の準備をスムーズにしよう。</p>
     <label>通学で使う交通手段（複数選択可）</label>
     <div class="morning-methods">
       <label class="morning-method"><input type="checkbox" name="morningMethod" value="bicycle">自転車</label>
       <label class="morning-method"><input type="checkbox" name="morningMethod" value="bus">バス</label>
       <label class="morning-method"><input type="checkbox" name="morningMethod" value="train">電車</label>
     </div>
+    <label for="morningCommute">登校にかかる時間（分）</label>
+    <input id="morningCommute" type="number" min="1" max="240" inputmode="numeric" placeholder="例：60">
     <label for="morningPreparation">朝の準備にかかる時間（分）</label>
     <input id="morningPreparation" type="number" min="1" max="240" inputmode="numeric" placeholder="例：30">
 <p id="morningSetupError" class="hint" role="alert" style="color:#b42318;min-height:18px;margin-top:8px"></p>
     <p class="hint" style="margin:12px 0 6px">出発予定時刻の10分前に、バナナくんから通知を受け取れるよ。</p>
-    <button type="button" class="secondary" id="morningPushEnableButton" onclick="enableMorningPush()" style="width:100%;margin-bottom:8px">🔔 出発通知をオンにする</button>
-    <button type="button" class="secondary" id="morningPushDisableButton" onclick="disableMorningPush()" style="width:100%;margin-bottom:10px">通知をオフにする</button>
+    <button type="button" class="secondary" id="morningPushToggleButton" onclick="toggleMorningPush()" aria-pressed="false" style="width:100%;margin-bottom:10px">🔔 通知をオンにする</button>
     <div class="morning-setup-actions">
       <button type="button" class="secondary" onclick="closeMorningSetup()">あとで</button>
       <button type="button" class="primary" id="morningSaveButton" onclick="saveMorningSetup()">保存する</button>
