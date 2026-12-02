@@ -2544,48 +2544,63 @@ async function finishGoogleAuthentication(user){
   }
  }catch(error){console.error(error);setGoogleMessage('ログインできませんでした：'+(error.message||error));showScreen('start');}
 }
+let googleLoginBusy=false;
+function setGoogleLoginButtonsBusy(busy){
+ googleLoginBusy=!!busy;
+ document.querySelectorAll('#start .start-button,#login button[onclick="googleSignIn()"]') .forEach(button=>{
+  if(!button.dataset.idleLabel)button.dataset.idleLabel=button.textContent.trim()||'Googleでログイン';
+  button.disabled=googleLoginBusy;
+  button.textContent=googleLoginBusy?'自動ログイン中…':button.dataset.idleLabel;
+  button.setAttribute('aria-busy',googleLoginBusy?'true':'false');
+ });
+}
 async function googleSignIn(){
- const button=document.querySelector('#start .start-button');if(button){button.disabled=true;button.textContent='ログイン中…';}
+ if(googleLoginBusy)return;
+ setGoogleLoginButtonsBusy(true);
  setGoogleMessage('Googleログインを開始しています…');
  try{const user=await window.chikokuFirebase.signIn();if(user)await finishGoogleAuthentication(user);}
  catch(error){setGoogleMessage('Googleログインに失敗しました：'+(error.message||error));}
- finally{if(button){button.disabled=false;button.textContent='Googleでログイン';}}
+ finally{setGoogleLoginButtonsBusy(false);}
 }
 async function restoreSavedSession(){
  startJstClock();profile=null;
- // 保存済みのサーバー認証情報は消さず、FirebaseのGoogleアカウントと照合して復元する。
- // これによりページを開くたびにgoogleLogin（トークン更新・ロック取得）を実行しない。
+ // 保存済みの端末セッションをFirebaseの初期化完了より先に確認し、ホーム画面を最短で表示する。
  localStorage.removeItem('chikokuBananaIdentity_v2');
  readSavedSchoolOptions();
+ const savedIdentity=getIdentity();
+ setGoogleLoginButtonsBusy(true);
  try{
-  await window.chikokuFirebase.ready;
+  await startApp();
+  // 保存済みセッションでホームまで表示できたら、重いGoogle再認証は行わない。
+  if(savedIdentity&&profile){
+   setGoogleLoginButtonsBusy(false);
+   window.chikokuFirebase.ready.then(()=>window.chikokuFirebase.redirectResult()).catch(e=>console.warn('Firebase初期化:',e));
+   return;
+  }
+  // 保存情報がない／確認できなかった場合はFirebaseの既存ログイン状態を確認する。
+  const readyOrTimeout=await Promise.race([
+   window.chikokuFirebase.ready.then(()=>true),
+   new Promise(resolve=>setTimeout(()=>resolve(false),2500))
+  ]);
+  if(!readyOrTimeout){
+   // 自動復元が長引くときは手動ログインを妨げない。
+   setGoogleLoginButtonsBusy(false);
+   window.chikokuFirebase.ready.then(async()=>{
+    if(googleLoginBusy)return;
+    await window.chikokuFirebase.redirectResult();
+    const user=window.chikokuFirebase.currentUser();
+    if(user){setGoogleLoginButtonsBusy(true);try{await finishGoogleAuthentication(user);}finally{setGoogleLoginButtonsBusy(false);}}
+   }).catch(e=>console.warn('Google認証確認:',e));
+   return;
+  }
   await window.chikokuFirebase.redirectResult();
   const user=window.chikokuFirebase.currentUser();
-  if(!user){showScreen('start');return;}
-
-  const savedIdentity=getIdentity();
-  if(savedIdentity&&savedIdentity.ownerId&&savedIdentity.token){
-   try{
-    setGoogleMessage('保存済みアカウントを確認中…');
-    const idToken=await user.getIdToken();
-    const restored=await gasRequest('restoreGoogleSession',{idToken});
-    if(!restored||!restored.found||!restored.profile)throw new Error('保存済みアカウントを復元できませんでした。');
-    localStorage.setItem(identityKey,JSON.stringify(restored.identity||savedIdentity));
-    profile={...restored.profile};persist();applyTheme();refreshProfile();showScreen('home');
-    setTimeout(processPendingAttendanceQr,250);
-    refreshNotificationBadge(false);
-    // ログイン直後は端末内の記録で先に画面を描画し、サーバーの出席履歴は裏で同期。
-    attendanceStatusLoadedFromServer=false;updateAttendanceButton();renderCalendar();
-    setTimeout(()=>{loadAttendanceSnapshot();},80);
-    setTimeout(openMorningSetupIfNeeded,120);
-    return;
-   }catch(restoreError){
-    // 保存トークンが無効・別アカウントの場合だけ、通常のGoogleログインへ戻す。
-    console.warn('保存済みセッション復元:',restoreError.message);
-   }
-  }
-  await finishGoogleAuthentication(user);
- }catch(error){console.error('Googleログイン確認:',error);setGoogleMessage('Google認証を確認できませんでした。ページを再読み込みしてください。');showScreen('start');}
+  if(user){await finishGoogleAuthentication(user);}
+ }catch(error){
+  console.error('Googleログイン確認:',error);
+  setGoogleMessage('自動ログインできませんでした。下のGoogleログインボタンからログインできます。');
+  showScreen('start');
+ }finally{setGoogleLoginButtonsBusy(false);}
 }
 window.addEventListener('load',restoreSavedSession);
 
