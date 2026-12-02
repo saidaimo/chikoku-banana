@@ -966,7 +966,6 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getMessaging, getToken, deleteToken, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 const firebaseConfig = {
   apiKey: "AIzaSyB6uwm9CWQ8AW_1HOM4VCWL5GySZaAfW_0",
   authDomain: "chikoku-banana.firebaseapp.com",
@@ -977,27 +976,31 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+let messagingModulePromise=null;
+const loadMessagingModule=()=>messagingModulePromise||(messagingModulePromise=import("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js"));
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 const authReady = new Promise(resolve => { const unsubscribe = onAuthStateChanged(auth, user => { unsubscribe(); resolve(user); }); });
 window.chikokuPush = {
   enable: async (permissionRequest=null) => {
     if (!('serviceWorker' in navigator) || !('Notification' in window)) throw new Error('この環境ではプッシュ通知に対応していません。');
-    if (!(await isSupported())) throw new Error('このブラウザではプッシュ通知に対応していません。iPhoneではホーム画面に追加した遅刻バナナから開いてね。');
+    const messagingApi=await loadMessagingModule();
+    if (!(await messagingApi.isSupported())) throw new Error('このブラウザではプッシュ通知に対応していません。iPhoneではホーム画面に追加した遅刻バナナから開いてね。');
     const permission = await (permissionRequest || Notification.requestPermission());
     if (permission !== 'granted') throw new Error('通知が許可されませんでした。ブラウザの通知設定を確認してください。');
     const registration = await navigator.serviceWorker.register('./firebase-messaging-sw.js', {scope:'./'});
-    const messaging = getMessaging(app);
-    const token = await getToken(messaging, { vapidKey: 'BBjhHuMKY6FovFpeYdJ1vyP2XpzG-CQJbvODic_oKL4AsX6sf5SmxLXKKqVuPXP69OfB3YqW4x6AOO8fQXkk_Vk', serviceWorkerRegistration: registration });
+    const messaging = messagingApi.getMessaging(app);
+    const token = await messagingApi.getToken(messaging, { vapidKey: 'BBjhHuMKY6FovFpeYdJ1vyP2XpzG-CQJbvODic_oKL4AsX6sf5SmxLXKKqVuPXP69OfB3YqW4x6AOO8fQXkk_Vk', serviceWorkerRegistration: registration });
     if (!token) throw new Error('通知トークンを取得できませんでした。');
     return {token, messaging};
   },
   disable: async () => {
-    const messaging = getMessaging(app);
+    const messagingApi=await loadMessagingModule();
+    const messaging = messagingApi.getMessaging(app);
     const registration = await navigator.serviceWorker.register('./firebase-messaging-sw.js', {scope:'./'});
     let token='';
-    try { token = await getToken(messaging, { vapidKey: 'BBjhHuMKY6FovFpeYdJ1vyP2XpzG-CQJbvODic_oKL4AsX6sf5SmxLXKKqVuPXP69OfB3YqW4x6AOO8fQXkk_Vk', serviceWorkerRegistration: registration }); } catch(e) {}
-    await deleteToken(messaging);
+    try { token = await messagingApi.getToken(messaging, { vapidKey: 'BBjhHuMKY6FovFpeYdJ1vyP2XpzG-CQJbvODic_oKL4AsX6sf5SmxLXKKqVuPXP69OfB3YqW4x6AOO8fQXkk_Vk', serviceWorkerRegistration: registration }); } catch(e) {}
+    await messagingApi.deleteToken(messaging);
     return token;
   }
 };
@@ -1020,7 +1023,6 @@ window.chikokuFirebase = {
 };
 window.dispatchEvent(new Event("chikoku-firebase-ready"));
 </script>
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
 
 // ブラウザ標準の alert はスマホ内ブラウザで見落とされることがあるため、アプリ内ダイアログで表示する
@@ -1413,6 +1415,7 @@ function closeRankingProfile(){const modal=$('rankingProfileModal');if(modal)mod
 async function saveProfileBio(){
  const input=$('profileBioInput'),message=$('profileBioMessage');if(!input||!profile)return;
  const bio=String(input.value||'').trim().slice(0,120);
+ if(hasBlockedNicknameWord(bio)){if(message)message.textContent='自己紹介に使えない言葉が含まれています。';input.focus();return;}
  if(message)message.textContent='保存中…';
  try{const r=await gasRequest('saveProfileBio',{bio});if(r.profile){profile={...profile,...r.profile};persist();refreshProfile();}if(message)message.textContent='自己紹介を保存したよ！';}
  catch(e){if(message)message.textContent='保存できませんでした：'+(e.message||e);}
@@ -1792,6 +1795,13 @@ async function handleScannedAttendanceQr(rawValue){
  if(msg)msg.textContent='QRコードを確認しています…';
  await processAttendanceQrToken(token);
 }
+let jsQrLoadPromise=null;
+function loadJsQr(){
+ if(typeof window.jsQR==='function')return Promise.resolve(true);
+ if(jsQrLoadPromise)return jsQrLoadPromise;
+ jsQrLoadPromise=new Promise(resolve=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';script.onload=()=>resolve(typeof window.jsQR==='function');script.onerror=()=>resolve(false);document.head.appendChild(script);});
+ return jsQrLoadPromise;
+}
 async function startAttendanceQrScanner(){
  const start=$('startQrScannerButton'),panel=$('qrScannerPanel'),video=$('attendanceQrVideo'),status=$('qrScannerStatus');
  if(panel)panel.style.display='block';
@@ -1801,7 +1811,7 @@ async function startAttendanceQrScanner(){
   return;
  }
  const useNative=typeof window.BarcodeDetector==='function';
- const useJsQr=typeof window.jsQR==='function';
+ const useJsQr=useNative?false:await loadJsQr();
  if(!useNative&&!useJsQr){
   if(status)status.textContent='QR読み取り機能を読み込めませんでした。通信状態を確認してページを再読み込みしてね。';
   return;
@@ -2548,6 +2558,12 @@ async function googleSignIn(){
 }
 async function restoreSavedSession(){
  startJstClock();profile=null;
+ const cachedIdentity=getIdentity();
+ const cachedProfile=loadProfile();
+ if(cachedIdentity&&cachedIdentity.ownerId&&cachedIdentity.token&&cachedProfile){
+  profile=cachedProfile;applyTheme();refreshProfile();showScreen('home');
+  setGoogleMessage('アカウントを確認中…');
+ }
  // 保存済みのサーバー認証情報は消さず、FirebaseのGoogleアカウントと照合して復元する。
  // これによりページを開くたびにgoogleLogin（トークン更新・ロック取得）を実行しない。
  localStorage.removeItem('chikokuBananaIdentity_v2');
