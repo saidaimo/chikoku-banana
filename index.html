@@ -1388,7 +1388,7 @@ async function renderRanking(data=null){
   topTen.forEach((x,i)=>{
    const rank=Number(x.rank)||i+1;
    const isMe=!!x.isMe||sameAccount(x,me);
-   appendRankingRow(el,{...x,isMe},rank,{showSelfLabel:true});
+   appendRankingRow(el,{...x,isMe},rank,{showSelfLabel:true,showFriendButton:true});
   });
   if(me&&Number(me.rank)>10){
    const alreadyShown=topTen.some(x=>sameAccount(x,me));
