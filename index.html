@@ -247,8 +247,9 @@ body.attendance-flash{animation:jst-green-flash .85s ease-in-out}
 
 /* ランキングを列で揃えて読みやすく表示 */
 .ranking-list{display:flex;flex-direction:column;gap:8px;white-space:normal;overflow-wrap:normal}
-.ranking-row{display:grid;grid-template-columns:30px 28px minmax(0,1fr) auto auto auto;align-items:center;gap:7px;padding:10px 8px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35;font-weight:700}
-.ranking-friend-add{width:32px;height:32px;padding:0;border:0;border-radius:50%;background:#e8f2ff;color:#1674d1;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}.ranking-friend-add:disabled{opacity:.5;cursor:default}.ranking-friend-add svg{width:21px;height:21px;display:block}.ranking-friend-state{font-size:11px;color:#1674d1;font-weight:800;white-space:nowrap}
+.ranking-row{display:grid;grid-template-columns:30px 28px minmax(0,1fr) auto auto 36px;align-items:center;gap:7px;padding:10px 8px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35;font-weight:700;box-sizing:border-box}
+.ranking-friend-slot{grid-column:6;grid-row:1 / span 2;width:36px;height:36px;display:flex;align-items:center;justify-content:center;justify-self:end;flex-shrink:0}
+.ranking-friend-add{width:34px;height:34px;min-width:34px;padding:0;border:0;border-radius:50%;background:#e8f2ff;color:#1674d1;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;box-sizing:border-box;touch-action:manipulation}.ranking-friend-add:disabled{opacity:.65;cursor:default}.ranking-friend-add svg{width:21px;height:21px;display:block;pointer-events:none}.ranking-friend-add:focus-visible{outline:2px solid #1674d1;outline-offset:2px}
 .ranking-row:last-child{border-bottom:0}
 .ranking-rank{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
 .ranking-icon{text-align:center;font-size:20px}
@@ -257,7 +258,7 @@ body.attendance-flash{animation:jst-green-flash .85s ease-in-out}
 .ranking-name{cursor:pointer}.ranking-name:focus{outline:2px solid var(--accent);outline-offset:3px;border-radius:5px}.ranking-profile-card{color:#111!important}.ranking-profile-card .ranking-profile-title,.ranking-profile-card .ranking-profile-rank,.ranking-profile-card .ranking-profile-stats span,.ranking-profile-card .hint{color:#333!important}.ranking-profile-card .ranking-profile-name,.ranking-profile-card .ranking-profile-stats strong{color:#111!important}body[data-theme="dark"] .ranking-profile-card{color:var(--ink)!important}body[data-theme="dark"] .ranking-profile-card .ranking-profile-title,body[data-theme="dark"] .ranking-profile-card .ranking-profile-rank,body[data-theme="dark"] .ranking-profile-card .ranking-profile-stats span,body[data-theme="dark"] .ranking-profile-card .hint{color:var(--muted)!important}body[data-theme="dark"] .ranking-profile-card .ranking-profile-name,body[data-theme="dark"] .ranking-profile-card .ranking-profile-stats strong{color:var(--ink)!important}.ranking-profile-head{display:flex;align-items:center;gap:14px;margin:8px 0 16px}.ranking-profile-avatar{width:76px;height:76px;flex:0 0 76px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:42px;overflow:hidden;border:2px solid var(--line)}.ranking-profile-avatar img{width:100%;height:100%;object-fit:cover}.ranking-profile-identity{min-width:0}.ranking-profile-name{font-size:21px;font-weight:900;overflow-wrap:anywhere}.ranking-profile-title{font-size:13px;color:var(--muted);font-weight:800;margin-top:3px}.ranking-profile-rank{font-size:12px;color:var(--muted);margin-top:4px}.ranking-profile-bio{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);border-radius:13px;padding:12px;min-height:42px;font-size:14px;line-height:1.55}.ranking-profile-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.ranking-profile-stats>div{background:var(--soft);border-radius:12px;padding:10px 4px;text-align:center;min-width:0}.ranking-profile-stats strong{display:block;font-size:21px;font-weight:900}.ranking-profile-stats span{display:block;font-size:11px;color:var(--muted);font-weight:800;margin-top:3px}
 .ranking-code{display:block;color:var(--muted);font-size:12px;font-weight:600;margin-top:2px}
 .ranking-stat{white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
-@media(max-width:420px){.ranking-row{grid-template-columns:22px 26px minmax(0,1fr) auto auto 66px;column-gap:4px;row-gap:2px;padding:9px 4px}.ranking-rank{grid-column:1;grid-row:1 / span 2}.ranking-icon{grid-column:2;grid-row:1 / span 2}.ranking-name{grid-column:3 / 6;grid-row:1;min-width:0}.ranking-stat{font-size:11px;white-space:nowrap;justify-self:start}.ranking-stat:nth-of-type(4){grid-column:3;grid-row:2}.ranking-stat:nth-of-type(5){grid-column:4 / 6;grid-row:2}.ranking-friend-add{grid-column:6;grid-row:1 / span 2;align-self:center;justify-self:end;width:64px;min-width:64px;height:32px;padding:0 5px;font-size:11px}}
+@media(max-width:420px){.ranking-row{grid-template-columns:22px 26px minmax(0,1fr) auto auto 36px;column-gap:4px;row-gap:2px;padding:9px 4px}.ranking-rank{grid-column:1;grid-row:1 / span 2}.ranking-icon{grid-column:2;grid-row:1 / span 2}.ranking-name{grid-column:3 / 6;grid-row:1;min-width:0}.ranking-stat{font-size:11px;white-space:nowrap;justify-self:start}.ranking-stat:nth-of-type(4){grid-column:3;grid-row:2}.ranking-stat:nth-of-type(5){grid-column:4 / 6;grid-row:2}.ranking-friend-slot{grid-column:6;grid-row:1 / span 2;width:36px;height:36px}.ranking-friend-add{width:32px;height:32px;min-width:32px}}
 
 /* スマホでも確実に見えるアプリ内警告ダイアログ */
 #appAlertOverlay{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;padding:20px;padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(20px,env(safe-area-inset-bottom));background:rgba(12,25,44,.72);box-sizing:border-box;overscroll-behavior:contain}
@@ -1373,23 +1374,22 @@ function appendRankingRow(el,x,rank,{showFriendButton=false,showSelfLabel=true}=
  const bananas=document.createElement('span');bananas.className='ranking-stat';bananas.textContent='🍌 '+Number(x.bananas||0)+'本';
  const streak=document.createElement('span');streak.className='ranking-stat';streak.textContent='🔥 '+Number(x.streak||0)+'日';
  row.append(rankEl,icon,name,bananas,streak);
- if(showFriendButton&&!x.isMe){
-  const add=document.createElement('button');
-  add.type='button';add.className='ranking-friend-add';
-  add.style.cssText='width:auto;min-width:58px;height:32px;padding:0 8px;border:0;border-radius:9px;background:#e3f3ff;color:#1267ad;display:flex;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:850;white-space:nowrap;cursor:pointer;flex-shrink:0;box-sizing:border-box';
-  const status=String(x.friendStatus||'');
-  if(status==='pending'||status==='accepted'||status==='incoming'){
-   add.disabled=true;
-   add.textContent=status==='pending'?'申請中':status==='accepted'?'フレンド':'申請あり';
-   add.style.background=status==='accepted'?'#e8f7ed':'#eef2f7';
-   add.style.color=status==='accepted'?'#248447':'#667085';
-  }else{
-   add.textContent='＋ 申請';
-   add.title='フレンド申請';
-   add.setAttribute('aria-label','フレンド申請');
-   add.addEventListener('click',()=>sendRankingFriendRequest(x,add));
+ if(showFriendButton){
+  const slot=document.createElement('span');slot.className='ranking-friend-slot';slot.setAttribute('aria-hidden',isOwnRankingEntry(x)?'true':'false');
+  if(!isOwnRankingEntry(x)){
+   const add=document.createElement('button');add.type='button';add.className='ranking-friend-add';
+   const iconUserPlus='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>';
+   const iconCheck='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+   const status=String(x.friendStatus||'');
+   if(status==='pending'||status==='accepted'||status==='incoming'){
+    add.disabled=true;add.innerHTML=iconCheck;add.title=status==='accepted'?'フレンド':status==='incoming'?'相手から申請あり':'申請済み';add.setAttribute('aria-label',add.title);add.style.background=status==='accepted'?'#e8f7ed':'#eef2f7';add.style.color=status==='accepted'?'#248447':'#667085';
+   }else{
+    add.innerHTML=iconUserPlus;add.title='フレンド申請';add.setAttribute('aria-label','フレンド申請');
+    add.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();sendRankingFriendRequest(x,add);});
+   }
+   slot.appendChild(add);
   }
-  row.appendChild(add);
+  row.appendChild(slot);
  }
  el.appendChild(row);
 }
@@ -1453,15 +1453,24 @@ async function saveProfileBio(){
 }
 
 async function sendRankingFriendRequest(person,button){
- if(button.disabled)return;
- const originalIcon=button.innerHTML;
- button.disabled=true;button.innerHTML='申請中';button.title='申請中';button.setAttribute('aria-label','申請中');button.style.cssText+=';width:60px;border-radius:8px;font-size:11px;font-weight:900;white-space:nowrap;opacity:.75';
+ if(!button||button.disabled)return;
+ const originalHtml=button.innerHTML;
+ const originalTitle=button.title||'フレンド申請';
+ const code=String(person&&person.code||'').replace(/\D/g,'').slice(-4).padStart(4,'0');
+ const nickname=String(person&&person.nickname||'').trim();
+ if(!nickname||!/^\d{4}$/.test(code)){
+  alert('このランキング情報からフレンドコードを取得できませんでした。ランキングを更新してね。');
+  return;
+ }
+ button.disabled=true;button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>';button.title='送信中…';button.setAttribute('aria-label','フレンド申請を送信中');
  try{
-  await gasRequest('requestFriend',{nickname:String(person.nickname||''),code:String(person.code||'')});
-  button.title='申請中';button.setAttribute('aria-label','申請中');button.style.background='#e8f2ff';button.style.color='#1674d1';button.style.opacity='1';
+  const result=await gasRequest('requestFriend',{nickname,code});
+  if(!result||result.ok===false)throw new Error(result&&result.message?result.message:'申請結果を確認できませんでした。');
+  button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  button.title='申請済み';button.setAttribute('aria-label','申請済み');button.style.background='#eef2f7';button.style.color='#667085';
  }catch(e){
-  button.disabled=false;button.innerHTML=originalIcon;button.title='フレンド申請';button.setAttribute('aria-label','フレンド申請');button.style.cssText='';
-  alert('フレンド申請できませんでした。\n'+e.message);
+  button.disabled=false;button.innerHTML=originalHtml;button.title=originalTitle;button.setAttribute('aria-label',originalTitle);
+  alert('フレンド申請できませんでした。\n'+(e&&e.message?e.message:String(e)));
  }
 }
 
