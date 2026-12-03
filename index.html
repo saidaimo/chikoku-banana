@@ -791,6 +791,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
     <p>友達を検索してフレンドになろう！</p>
     <button class="primary" onclick="go('search')">フレンドを検索する</button>
   </div>
+  <button id="requestRefreshButton" class="secondary hidden" type="button" onclick="refreshFriendView()" style="display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:12px 0 0;padding:8px 10px;">↻ 更新</button>
   <div id="requestEmpty" class="empty hidden">
     <div class="empty-icon">✉️</div><h3>フレンド申請はありません</h3>
     <p>友達からの申請があると<br>ここに表示されます。</p>
@@ -1467,17 +1468,13 @@ async function renderFriendRanking(data=null){
 }
 
 async function refreshRankingIdentityAndLoad(){
- // 古い端末トークンに依存せず、Firebaseの本人確認トークンをGASへ直接渡す。
- // GAS側でGoogle UIDとProfilesSafeを照合し、新しいセッションでランキングを返す。
+ // FirebaseのGoogle本人確認だけでUIDを確定し、サーバー側で登録プロフィールを照合する。
+ // 既存の端末トークンを更新・上書きしないため、他のログイン中端末を無効化しない。
  if(!window.chikokuFirebase)throw new Error('Googleログイン機能を初期化できませんでした。ページを再読み込みしてください。');
  await window.chikokuFirebase.ready;
  const idToken=await window.chikokuFirebase.getIdToken(true);
  const result=await gasRequest('rankingBundleGoogle',{idToken});
- if(!result||!result.globalRanking||!result.friendRanking||!result.identity)throw new Error('本人確認後のランキングデータを取得できませんでした。');
- // サーバーで更新した認証情報を端末にも保存し、他の機能の認証状態も維持する。
- localStorage.setItem(identityKey,JSON.stringify(result.identity));
- gasReadCache.clear();
- if(result.profile){profile={...result.profile};persist();applyTheme();refreshProfile();}
+ if(!result||!result.globalRanking||!result.friendRanking)throw new Error('本人確認後のランキングデータを取得できませんでした。');
  return result;
 }
 async function renderRankingBundle(){
@@ -2030,33 +2027,15 @@ async function selectTheme(id){
  }
 }
 function ensureRequestRefreshButton(){
- const box=$('requestEmpty');if(!box)return;
- // absolute配置をやめ、emptyカード内の通常レイアウトに置く。
- // 親のpaddingやスマホ幅に左右されず、カード内に確実に収める。
- box.style.boxSizing='border-box';
- box.style.width='100%';
- box.style.maxWidth='100%';
- box.style.minWidth='0';
- box.style.overflow='hidden';
- let btn=$('requestRefreshButton');
- if(!btn){
-  btn=document.createElement('button');
-  btn.id='requestRefreshButton';
-  btn.type='button';
-  btn.className='secondary';
-  btn.textContent='↻ 更新';
-  btn.style.cssText='position:static;display:block;flex:0 0 auto;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:0 0 12px;padding:8px 10px;font-size:13px;white-space:nowrap;align-self:stretch';
-  btn.onclick=refreshFriendView;
-  box.insertBefore(btn,box.firstChild);
- }else{
-  btn.style.position='static';
-  btn.style.display='block';
-  btn.style.width='100%';
-  btn.style.maxWidth='100%';
-  btn.style.minWidth='0';
-  btn.style.boxSizing='border-box';
-  btn.style.alignSelf='stretch';
- }
+ const btn=$('requestRefreshButton');
+ if(!btn)return;
+ btn.classList.remove('hidden');
+ btn.style.display='block';
+ btn.style.position='static';
+ btn.style.width='100%';
+ btn.style.maxWidth='100%';
+ btn.style.minWidth='0';
+ btn.style.boxSizing='border-box';
 }
 
 let friendListCache=[];
@@ -2081,6 +2060,7 @@ async function friendTab(button,tab){
  button.classList.add('active');
  $('friendList').classList.toggle('hidden',tab==='requests');
  $('requestEmpty').classList.toggle('hidden',tab!=='requests');
+ $('requestRefreshButton')?.classList.toggle('hidden',tab!=='requests');
  const box=tab==='requests'?$ ('requestEmpty'):$('friendList');
  if(tab==='requests'){
   box.innerHTML='<div class="empty-icon">✉️</div><h3>申請を読み込み中…</h3>';
