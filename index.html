@@ -1468,14 +1468,16 @@ async function sendRankingFriendRequest(person,button){
   alert('このランキング情報からフレンドコードを取得できませんでした。ランキングを更新してね。');
   return;
  }
- button.disabled=true;button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>';button.title='送信中…';button.setAttribute('aria-label','フレンド申請を送信中');
+ // 人型＋アイコンはそのまま残し、送信中・申請済みは薄く表示する。
+ button.disabled=true;button.style.opacity='.42';button.title='送信中…';button.setAttribute('aria-label','フレンド申請を送信中');
  try{
-  const result=await gasRequest('requestFriend',{nickname,code});
-  if(!result||result.ok!==true)throw new Error(result&&result.error?result.error:(result&&result.message?result.message:'申請結果を確認できませんでした。'));
-  button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-  button.title='申請済み';button.setAttribute('aria-label','申請済み');button.style.background='#eef2f7';button.style.color='#667085';button.dataset.requestStatus='sent';
+  const result=await gasRequest('requestFriend',{nickname:nickname,code:code});
+  if(!result||result.ok!==true)throw new Error(result&&result.error?result.error:(result&&result.message?result.message:'サーバーから成功応答がありませんでした。'));
+  button.disabled=true;button.style.opacity='.42';button.title='申請済み';button.setAttribute('aria-label','申請済み');button.dataset.requestStatus='sent';
+  // 次回ランキング取得時にも申請済み状態を反映できるよう、読み取りキャッシュを破棄。
+  gasReadCache.delete('ranking:'+JSON.stringify({})+':'+String((getIdentity()||{}).ownerId||''));
  }catch(e){
-  button.disabled=false;button.innerHTML=originalHtml;button.title=originalTitle;button.setAttribute('aria-label',originalTitle);
+  button.disabled=false;button.style.opacity='1';button.title=originalTitle;button.setAttribute('aria-label',originalTitle);
   alert('フレンド申請できませんでした。\n'+(e&&e.message?e.message:String(e)));
  }
 }
