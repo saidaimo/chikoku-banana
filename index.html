@@ -495,6 +495,31 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
 #ranking .ranking-friend-slot{grid-column:6!important;grid-row:1 / span 2!important;width:36px!important;height:34px!important;align-self:start!important;justify-self:end!important}
 #ranking .ranking-friend-add{width:32px!important;height:32px!important;min-width:32px!important;padding:0!important;border-radius:50%!important}
 @media(max-width:420px){#ranking .ranking-row{grid-template-columns:22px 26px minmax(0,1fr) auto auto 36px!important;column-gap:4px!important;padding-left:4px!important;padding-right:4px!important}}
+
+/* ランキング：スマホもPCと同じ横一列レイアウトに統一 */
+@media(max-width:600px){
+  #ranking .ranking-row{
+    display:grid!important;
+    grid-template-columns:20px 28px minmax(64px,1fr) max-content max-content 34px!important;
+    grid-template-rows:auto!important;
+    column-gap:7px!important;
+    row-gap:0!important;
+    align-items:center!important;
+    padding:10px 5px!important;
+    min-width:0!important;
+  }
+  #ranking .ranking-rank{grid-column:1!important;grid-row:1!important;text-align:right!important}
+  #ranking .ranking-icon{grid-column:2!important;grid-row:1!important;width:26px!important;height:26px!important}
+  #ranking .ranking-icon .avatar-photo{width:26px!important;height:26px!important}
+  #ranking .ranking-name{grid-column:3!important;grid-row:1!important;min-width:0!important;padding-left:2px!important;overflow-wrap:anywhere!important}
+  #ranking .ranking-user-name{font-size:13px!important;line-height:1.25!important}
+  #ranking .ranking-user-title{font-size:9px!important;line-height:1.2!important;margin-top:2px!important}
+  #ranking .ranking-stat{grid-row:1!important;font-size:10.5px!important;white-space:nowrap!important;justify-self:start!important}
+  #ranking .ranking-row>.ranking-stat:nth-of-type(4){grid-column:4!important}
+  #ranking .ranking-row>.ranking-stat:nth-of-type(5){grid-column:5!important}
+  #ranking .ranking-friend-slot{grid-column:6!important;grid-row:1!important;width:34px!important;height:34px!important;align-self:center!important;justify-self:end!important;padding:0!important}
+  #ranking .ranking-friend-add{width:30px!important;height:30px!important;min-width:30px!important;flex-basis:30px!important}
+}
 </style>
 </head>
 <body data-theme="banana">
