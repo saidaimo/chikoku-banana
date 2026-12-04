@@ -801,6 +801,12 @@ button:not(:disabled),.btn:not(:disabled){transition:transform .08s ease,filter 
 <section id="themeChange" class="screen">
   <div class="header"><button class="back" onclick="go('home')">‹</button>🎨 テーマ変更</div>
   <p class="hint">購入済みのテーマから、好きなデザインを選んでね。ここで選んだテーマがアプリ全体に反映されるよ。</p>
+  <div class="card" style="margin:12px 0;padding:14px">
+   <strong>🎨 テーマ変更の使い方</strong>
+   <p style="margin:8px 0 0">① 下の一覧から使いたいテーマを選ぼう。</p>
+   <p style="margin:5px 0 0">②「適用する」を押すと、ホーム画面などの色やデザインが切り替わるよ。</p>
+   <p style="margin:5px 0 0">③ まだ持っていないテーマは「テーマショップ」でバナナを使って購入できるよ。</p>
+  </div>
   <div id="themeChangeItems"></div>
   <button class="secondary" type="button" onclick="go('shop')">🛍️ テーマショップへ</button>
   <button class="secondary" type="button" onclick="go('home')">ホームに戻る</button>
@@ -891,7 +897,14 @@ button:not(:disabled),.btn:not(:disabled){transition:transform .08s ease,filter 
 
 <section id="missions" class="screen">
   <div class="header"><button class="back" onclick="go('home')">‹</button>🎯 ミッション</div>
-  <p class="hint">「登校回数」や「連続登校」の目標に挑戦しよう。登校すると進捗が自動で増えて、目標を達成するとバナナや称号などの報酬を獲得できるよ。期間や目標はミッションごとに違うので、カードを確認してね！</p>
+  <p class="hint">登校すると自動で進行するよ。条件を達成すると報酬を受け取れるよ！</p>
+  <div class="card" style="margin:12px 0;padding:14px">
+   <strong>🎯 ミッションの遊び方</strong>
+   <p style="margin:8px 0 0">・「登校回数」は、登校を記録した日数を数えるミッションだよ。</p>
+   <p style="margin:5px 0 0">・「連続登校」は、登校が何日続いたかに挑戦するミッションだよ。</p>
+   <p style="margin:5px 0 0">・ゲージと数字で進み具合を確認できるよ。目標を達成すると、設定されたバナナや称号などの報酬を獲得できるよ。</p>
+   <p style="margin:5px 0 0">・ミッションごとに期間がある場合は、終了日までに達成しよう！</p>
+  </div>
   <div id="missionList"><div class="card">ミッションを読み込み中…</div></div>
   <button class="secondary" type="button" onclick="loadMissions()">↻ ミッションを更新</button>
 </section>
@@ -1268,10 +1281,9 @@ const appTourSteps=[
  {selector:'#attendanceOpenButton',title:'QRコードで出席',copy:'学校の画面に表示されたQRコードをスマホのカメラで読み取って出席しよう。'},
  {selector:'#home .grid-actions button:nth-child(1)',title:'ショップ',copy:'集めたバナナを使ってテーマなどを確認できるよ。'},
  {selector:'#home .grid-actions button:nth-child(2)',title:'クーポン',copy:'利用できるクーポンがあるときは、ここから確認できるよ。'},
- {selector:'#home .grid-actions button:nth-child(3)',title:'ランキング',copy:'自分やフレンドの連続記録を比べられるよ。バナナ数や連続登校日数を見ながら、みんなの記録をチェックしよう！'},
+ {selector:'#home .grid-actions button:nth-child(3)',title:'ランキング',copy:'自分やフレンドの連続記録（日数）を比べられるよ。'},
  {selector:'#home .grid-actions button:nth-child(4)',title:'カレンダー',copy:'登校・遅刻・公欠の記録を確認できるよ。'},
- {selector:'#home .home-feature-row button:nth-child(1)',title:'テーマ変更',copy:'ここから購入済みのテーマを選ぶと、アプリ全体の色やデザインを切り替えられるよ。新しいテーマはショップでバナナを使って購入できるよ。'},
- {selector:'#home .mission-wide-action',title:'ミッション',copy:'「登校回数」や「連続登校」の目標に挑戦しよう。登校すると進捗が自動で増えて、目標を達成するとバナナや称号などの報酬を獲得できるよ。'},
+ {selector:'#home .mission-wide-action',title:'ミッション',copy:'登校すると自動で進行するミッションに挑戦できるよ。'},
  {selector:'#bottomNav',title:'下のメニュー',copy:'ホーム、フレンド、プロフィールを切り替えられるよ。'},
  {selector:'.help-button',title:'使い方',copy:'この？ボタンを押すと、いつでも使い方を見直せるよ。'}
 ];
@@ -2488,28 +2500,18 @@ async function saveMorningSetup(){
 async function enableMorningPush(buttonOverride=null){
  const btn=buttonOverride||$('morningPushToggleButton');
  if(!window.chikokuPush||!window.chikokuFirebase){alert('通知機能を読み込み中です。少し待ってからもう一度押してね。');return;}
- // 通知はHTTPSと対応ブラウザが必要。許可済み・拒否済みの状態も先に案内する。
- if(!window.isSecureContext){alert('安全な接続（HTTPS）で開いてね。アドレスが https:// から始まるページで通知を設定できます。');return;}
- if(!('Notification' in window)||!('serviceWorker' in navigator)){alert('このブラウザはプッシュ通知に対応していません。Chromeなど対応ブラウザで開いてね。');return;}
- if(Notification.permission==='denied'){alert('このサイトの通知がブラウザ側でブロックされています。アドレスバー左のサイト情報から「通知」を「許可」に変更して、ページを再読み込みしてね。');return;}
  if(btn){btn.disabled=true;btn.textContent='通知を設定中…';}
- // 通知許可の要求はクリック直後に開始し、ブラウザのユーザー操作条件を満たす。
+ // 通知許可の要求はクリック直後に開始し、iOS等のユーザー操作条件を満たす。
  let permissionRequest=null;
- try{if(Notification.permission==='default')permissionRequest=Notification.requestPermission();}
- catch(e){permissionRequest=Promise.reject(e);}
+ try{if('Notification' in window)permissionRequest=Notification.requestPermission();}catch(e){}
  try{
   await window.chikokuFirebase.ready;
   const result=await window.chikokuPush.enable(permissionRequest);
-  await gasRequestRetry('saveMorningPushToken',{token:result.token,platform:/iPhone|iPad|iPod/.test(navigator.userAgent)?'ios':'web'},2);
+  await gasRequest('saveMorningPushToken',{token:result.token,platform:/iPhone|iPad|iPod/.test(navigator.userAgent)?'ios':'web'});
   morningPushEnabled=true;updateMorningPushButton();
-  if(buttonOverride&&btn)btn.textContent='通知を設定しました';
+  if(buttonOverride)btn.textContent='通知を設定しました';
   alert('出発通知をオンにしたよ！設定した出発時刻の10分前に届くよ。');
- }catch(e){
-  let message=e?.message||'通知を設定できませんでした。';
-  if(Notification.permission==='denied')message='通知がブラウザ側でブロックされています。アドレスバー左のサイト情報から「通知」を「許可」に変更して、ページを再読み込みしてね。';
-  else if(/service.worker|firebase-messaging-sw|script.*failed/i.test(message))message+='\n通知用の firebase-messaging-sw.js が同じ公開フォルダに配置されているか確認してね。';
-  alert(message);if(buttonOverride&&btn)btn.textContent='🔔 通知を許可する';updateMorningPushButton();
- }
+ }catch(e){alert(e.message||'通知を設定できませんでした。');if(buttonOverride&&btn)btn.textContent='🔔 通知を許可する';updateMorningPushButton();}
  finally{if(btn)btn.disabled=false;}
 }
 async function disableMorningPush(){
