@@ -1867,7 +1867,7 @@ async function stopStopwatchChallenge(){if(!stopwatchRunning||stopwatchFinished)
 
 let attendanceQrStream=null,attendanceQrScanActive=false,attendanceQrDetector=null,attendanceQrScanBusy=false;
 function stopAttendanceQrScanner(){
- attendanceQrScanActive=false;
+ attendanceQrScanActive=false;attendanceQrScanBusy=false;
  if(attendanceQrStream){attendanceQrStream.getTracks().forEach(track=>track.stop());attendanceQrStream=null;}
  const video=$('attendanceQrVideo');if(video){video.pause();video.srcObject=null;}
  const panel=$('qrScannerPanel');if(panel)panel.style.display='none';
@@ -1889,6 +1889,7 @@ async function handleScannedAttendanceQr(rawValue,scannedAtMs){
  await processAttendanceQrToken(token,scannedAtMs||Date.now());
 }
 async function startAttendanceQrScanner(){
+ attendanceQrScanBusy=false;
  const start=$('startQrScannerButton'),panel=$('qrScannerPanel'),video=$('attendanceQrVideo'),status=$('qrScannerStatus');
  if(panel)panel.style.display='block';
  if(status)status.textContent='カメラ機能を確認しています…';
@@ -1961,8 +1962,34 @@ async function processAttendanceQrToken(token,scannedAtMs){
   if(r.status==='登校'&&r.attendedAt){const times=attendanceTimes();times[r.date]=r.attendedAt;localStorage.setItem('chikokuBananaAttendanceTimes',JSON.stringify(times));}
   if(msg)msg.textContent=r.status==='登校'?'🌿 QR出席成功！ '+(r.attendedAt||'')+' に記録したよ。 🍌 +1'+(r.bonus?' 🎉 '+profile.streak+'日連続ボーナス +3':''):'🔴 登校時刻を過ぎていたため遅刻として記録しました。';
   renderCalendar();if(r.status==='登校'||r.status==='遅刻')loadBananaTree();if(r.status==='登校'){loadMissions();setTimeout(()=>{closeAttendanceModal();openStopwatchChallenge();},1800);}else{setTimeout(closeAttendanceModal,1800);}
- }catch(e){if(msg)msg.textContent=e.message||'QR出席に失敗しました。';}
- finally{window.__attendanceQrProcessing=false;}
+ }catch(e){
+  let message=e&&e.message?e.message:'QR出席に失敗しました。';
+  // 別端末・別タブでログインし直した影響などで保存トークンが古くなった場合、
+  // Firebaseのログイン状態を使ってサーバー認証情報を1回だけ更新し、同じ読取結果を再送する。
+  if(/認証に失敗しました|アカウント認証に失敗しました/.test(message)){
+   try{
+    if(msg)msg.textContent='ログイン情報を更新しています…';
+    await window.chikokuFirebase.ready;
+    const idToken=await window.chikokuFirebase.getIdToken(true);
+    const renewed=await gasRequest('googleLogin',{idToken});
+    if(!renewed||!renewed.found||!renewed.identity)throw new Error('Googleログイン情報を確認できませんでした。タイトル画面からログインし直してください。');
+    localStorage.setItem(identityKey,JSON.stringify(renewed.identity));
+    if(renewed.profile){profile={...profile,...renewed.profile};persist();refreshProfile();}
+    if(msg)msg.textContent='認証を更新したよ。登校記録をもう一度送信しています…';
+    const retried=await gasRequest('recordAttendanceQr',{qrToken:token,scannedAtMs:Number(scannedAtMs)||Date.now()});
+    notificationBrowserCache=null;
+    if(retried.profile){profile={...profile,...retried.profile};persist();refreshProfile();}
+    const retryStatuses=attendanceStatuses();retryStatuses[retried.date]=retried.status;localStorage.setItem('chikokuBananaAttendanceStatuses',JSON.stringify(retryStatuses));attendanceStatusLoadedFromServer=true;updateAttendanceButton();
+    if(retried.status==='登校'&&retried.attendedAt){const retryTimes=attendanceTimes();retryTimes[retried.date]=retried.attendedAt;localStorage.setItem('chikokuBananaAttendanceTimes',JSON.stringify(retryTimes));}
+    if(msg)msg.textContent=retried.status==='登校'?'🌿 QR出席成功！ '+(retried.attendedAt||'')+' に記録したよ。 🍌 +1':'🔴 登校時刻を過ぎていたため遅刻として記録しました。';
+    renderCalendar();if(retried.status==='登校'||retried.status==='遅刻')loadBananaTree();
+    if(retried.status==='登校'){loadMissions();setTimeout(()=>{closeAttendanceModal();openStopwatchChallenge();},500);}else{setTimeout(closeAttendanceModal,1800);}
+    return;
+   }catch(recoveryError){message=recoveryError&&recoveryError.message?recoveryError.message:message;}
+  }
+  if(msg)msg.textContent=message+' QRをもう一度読み取れるよ。';
+ }
+ finally{window.__attendanceQrProcessing=false;attendanceQrScanBusy=false;}
 }
 async function processPendingAttendanceQr(){
  const token=new URLSearchParams(location.search).get('qr');
