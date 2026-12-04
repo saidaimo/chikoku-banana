@@ -520,6 +520,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-m
   #ranking .ranking-friend-slot{grid-column:6!important;grid-row:1!important;width:34px!important;height:34px!important;align-self:center!important;justify-self:end!important;padding:0!important}
   #ranking .ranking-friend-add{width:30px!important;height:30px!important;min-width:30px!important;flex-basis:30px!important}
 }
+button:not(:disabled),.btn:not(:disabled){transition:transform .08s ease,filter .08s ease,opacity .08s ease}button:not(:disabled):active,.btn:not(:disabled):active{transform:scale(.98);filter:brightness(.96)}
 </style>
 </head>
 <body data-theme="banana">
@@ -1861,7 +1862,15 @@ function closeAttendanceModal(){stopAttendanceQrScanner();const modal=$('attenda
 let stopwatchStartedAt=0,stopwatchRaf=0,stopwatchRunning=false,stopwatchMascotShown=false,stopwatchFinished=false;
 function closeStopwatchChallenge(){const m=$('stopwatchChallengeModal');if(m)m.classList.remove('open');if(stopwatchRunning){stopwatchRunning=false;cancelAnimationFrame(stopwatchRaf);}}
 function drawStopwatchChallenge(){if(!stopwatchRunning)return;const t=(performance.now()-stopwatchStartedAt)/1000;const whole=Math.floor(t);const cents=Math.floor((t-whole)*100);$('stopwatchSeconds').textContent=whole;$('stopwatchHundredths').textContent=String(cents).padStart(2,'0');if(t>=4&&!stopwatchMascotShown){stopwatchMascotShown=true;$('stopwatchMascot').classList.add('show');$('stopwatchHint').textContent='8.77秒でストップ！';}stopwatchRaf=requestAnimationFrame(drawStopwatchChallenge);}
-async function openStopwatchChallenge(){try{const r=await gasRequest('startStopwatchChallenge');if(!r.started)return;stopwatchFinished=false;stopwatchRunning=false;stopwatchMascotShown=false;$('stopwatchSeconds').textContent='0';$('stopwatchHundredths').textContent='00';$('stopwatchMascot').classList.remove('show');$('stopwatchHint').textContent='スタートを押して計測開始！ 8.77秒でストップ。';$('stopwatchReward').classList.remove('show');$('stopwatchStart').disabled=false;$('stopwatchStop').disabled=true;$('stopwatchChallengeModal').classList.add('open');}catch(e){console.warn('チャレンジを開始できませんでした:',e.message);}}
+async function openStopwatchChallenge(){
+ stopwatchFinished=false;stopwatchRunning=false;stopwatchMascotShown=false;
+ $('stopwatchSeconds').textContent='0';$('stopwatchHundredths').textContent='00';$('stopwatchMascot').classList.remove('show');
+ $('stopwatchHint').textContent='チャレンジを準備しています…';$('stopwatchReward').classList.remove('show');
+ $('stopwatchStart').disabled=true;$('stopwatchStop').disabled=true;$('stopwatchChallengeModal').classList.add('open');
+ try{const r=await gasRequestRetry('startStopwatchChallenge',{},2);if(!r.started){$('stopwatchHint').textContent='今日はチャレンジ済みだよ。また明日挑戦してね。';return;}
+  $('stopwatchHint').textContent='スタートを押して計測開始！ 8.77秒でストップ。';$('stopwatchStart').disabled=false;
+ }catch(e){$('stopwatchHint').textContent='チャレンジを開始できませんでした。通信を確認して、もう一度試してね。';console.warn('チャレンジ開始:',e.message);}
+}
 function startStopwatchChallenge(){if(stopwatchRunning||stopwatchFinished)return;cancelAnimationFrame(stopwatchRaf);stopwatchStartedAt=performance.now();stopwatchRunning=true;stopwatchMascotShown=false;$('stopwatchMascot').classList.remove('show');$('stopwatchReward').classList.remove('show');$('stopwatchHint').textContent='8.77秒を狙って…';$('stopwatchStart').disabled=true;$('stopwatchStop').disabled=false;drawStopwatchChallenge();}
 async function stopStopwatchChallenge(){if(!stopwatchRunning||stopwatchFinished)return;const elapsed=Math.round(performance.now()-stopwatchStartedAt);stopwatchRunning=false;stopwatchFinished=true;cancelAnimationFrame(stopwatchRaf);$('stopwatchMascot').classList.remove('show');$('stopwatchStart').disabled=true;$('stopwatchStop').disabled=true;const shown=Math.round(elapsed/10)*10;const whole=Math.floor(shown/1000),hundredths=Math.floor((shown%1000)/10);$('stopwatchSeconds').textContent=whole;$('stopwatchHundredths').textContent=String(hundredths).padStart(2,'0');$('stopwatchHint').textContent=(shown===8770?'大成功！ぴったり8.77秒！':`今回は ${(shown/1000).toFixed(2)} 秒！ 8.77秒を目指そう。`);try{const r=await gasRequest('finishStopwatchChallenge',{elapsedMs:shown});if(r.won){if(r.profile){profile={...profile,...r.profile};persist();refreshProfile();}loadBananaTree();$('stopwatchReward').innerHTML='🎉 レアチャレンジ達成！<br><strong>🍌 バナナ87本 ＋ ⭐ レアバナナ7本</strong>'; }else{$('stopwatchReward').textContent='おしい！また明日チャレンジしてね。';}}catch(e){$('stopwatchReward').textContent='結果を保存できませんでした。通信状態を確認してね。';} $('stopwatchReward').classList.add('show');}
 
@@ -1883,7 +1892,7 @@ function getAttendanceQrToken(rawValue){
 }
 async function handleScannedAttendanceQr(rawValue,scannedAtMs){
  const token=getAttendanceQrToken(rawValue),msg=$('attendanceMessage');
- if(!token){const status=$('qrScannerStatus');if(status)status.textContent='これは遅刻バナナの出席QRではないみたい。学校の画面に表示されたQRを読み取ってね。';return;}
+ if(!token){const status=$('qrScannerStatus');if(status)status.textContent='これは遅刻バナナの出席QRではないみたい。学校の画面に表示されたQRを読み取ってね。';attendanceQrScanBusy=false;stopAttendanceQrScanner();setTimeout(()=>{const modal=$('attendanceModal');if(modal&&modal.classList.contains('open'))startAttendanceQrScanner();},350);return;}
  stopAttendanceQrScanner();
  if(msg)msg.textContent='QRコードを確認しています…';
  await processAttendanceQrToken(token,scannedAtMs||Date.now());
@@ -1912,8 +1921,10 @@ async function startAttendanceQrScanner(){
   if(status)status.textContent='学校の画面に表示されたQRコードを枠内に映してね。';
   const canvas=document.createElement('canvas');
   const context=canvas.getContext('2d',{willReadFrequently:true});
+  let scanFrame=0;
   const scan=async()=>{
    if(!attendanceQrScanActive||attendanceQrScanBusy)return;
+   scanFrame++;
    if(video.readyState>=2){
     try{
      let raw='';
@@ -1921,11 +1932,11 @@ async function startAttendanceQrScanner(){
       const codes=await attendanceQrDetector.detect(video);
       if(codes&&codes.length)raw=codes[0].rawValue||'';
      }
-     if(!raw&&useJsQr){
-      const w=video.videoWidth,h=video.videoHeight;
-      if(w&&h){canvas.width=w;canvas.height=h;context.drawImage(video,0,0,w,h);
+     if(!raw&&useJsQr&&scanFrame%3===0){
+      const sourceW=video.videoWidth,sourceH=video.videoHeight;
+      if(sourceW&&sourceH){const scale=Math.min(1,640/sourceW),w=Math.max(1,Math.round(sourceW*scale)),h=Math.max(1,Math.round(sourceH*scale));canvas.width=w;canvas.height=h;context.drawImage(video,0,0,w,h);
        const frame=context.getImageData(0,0,w,h);
-       const result=window.jsQR(frame.data,w,h,{inversionAttempts:'attemptBoth'});
+       const result=window.jsQR(frame.data,w,h,{inversionAttempts:'dontInvert'});
        if(result&&result.data)raw=result.data;
       }
      }
@@ -1948,6 +1959,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 async function processAttendanceQrToken(token,scannedAtMs){
  if(!token||!profile||!getIdentity()||window.__attendanceQrProcessing)return;
+ let resumeScannerAfterFailure=false;
  window.__attendanceQrProcessing=true;
  const modal=$('attendanceModal'),msg=$('attendanceMessage');
  if(modal)modal.classList.add('open');if(msg)msg.textContent='QRコードを確認しています…';
@@ -1961,7 +1973,7 @@ async function processAttendanceQrToken(token,scannedAtMs){
   if(r.status==='登校'){document.body.classList.remove('attendance-flash');void document.body.offsetWidth;document.body.classList.add('attendance-flash');setTimeout(()=>document.body.classList.remove('attendance-flash'),850);}
   if(r.status==='登校'&&r.attendedAt){const times=attendanceTimes();times[r.date]=r.attendedAt;localStorage.setItem('chikokuBananaAttendanceTimes',JSON.stringify(times));}
   if(msg)msg.textContent=r.status==='登校'?'🌿 QR出席成功！ '+(r.attendedAt||'')+' に記録したよ。 🍌 +1'+(r.bonus?' 🎉 '+profile.streak+'日連続ボーナス +3':''):'🔴 登校時刻を過ぎていたため遅刻として記録しました。';
-  renderCalendar();if(r.status==='登校'||r.status==='遅刻')loadBananaTree();if(r.status==='登校'){loadMissions();setTimeout(()=>{closeAttendanceModal();openStopwatchChallenge();},1800);}else{setTimeout(closeAttendanceModal,1800);}
+  renderCalendar();if(r.status==='登校'||r.status==='遅刻')loadBananaTree();if(r.status==='登校'){loadMissions();setTimeout(()=>{closeAttendanceModal();openStopwatchChallenge();},250);}else{setTimeout(closeAttendanceModal,1800);}
  }catch(e){
   let message=e&&e.message?e.message:'QR出席に失敗しました。';
   // 別端末・別タブでログインし直した影響などで保存トークンが古くなった場合、
@@ -1987,9 +1999,10 @@ async function processAttendanceQrToken(token,scannedAtMs){
     return;
    }catch(recoveryError){message=recoveryError&&recoveryError.message?recoveryError.message:message;}
   }
-  if(msg)msg.textContent=message+' QRをもう一度読み取れるよ。';
+  if(msg)msg.textContent=message+' カメラを再起動します…';
+  resumeScannerAfterFailure=true;
  }
- finally{window.__attendanceQrProcessing=false;attendanceQrScanBusy=false;}
+ finally{window.__attendanceQrProcessing=false;attendanceQrScanBusy=false;if(resumeScannerAfterFailure){const panel=$('qrScannerPanel');if(panel)panel.style.display='block';const modal=$('attendanceModal');if(modal&&modal.classList.contains('open'))setTimeout(()=>{if(!attendanceQrScanActive)startAttendanceQrScanner();},500);}}
 }
 async function processPendingAttendanceQr(){
  const token=new URLSearchParams(location.search).get('qr');
@@ -2650,12 +2663,20 @@ function clearFreshAccountLocalData(){
  ['chikokuBananaProfile','chikokuBananaAttendanceStatuses','chikokuBananaAttendanceTimes','chikokuBananaHolidays','chikokuBananaIdentity_v2',identityKey].forEach(key=>localStorage.removeItem(key));
  attendanceStatusLoadedFromServer=false;
 }
+async function gasRequestRetry(action,payload={},attempts=2){
+ let lastError;
+ for(let i=0;i<attempts;i++){
+  try{return await gasRequest(action,payload);}
+  catch(e){lastError=e;if(i+1<attempts)await new Promise(resolve=>setTimeout(resolve,450*(i+1)));}
+ }
+ throw lastError||new Error('サーバーに接続できませんでした。');
+}
 async function finishGoogleAuthentication(user){
  if(!user)return;
  setGoogleMessage('Googleアカウントを確認中…');
  try{
   const idToken=await user.getIdToken(true);
-  const result=await gasRequest('googleLogin',{idToken});
+  const result=await gasRequestRetry('googleLogin',{idToken},3);
   if(result.found && result.identity){
    localStorage.setItem(identityKey,JSON.stringify(result.identity));
    profile=result.profile;persist();applyTheme();refreshProfile();showScreen('home');
