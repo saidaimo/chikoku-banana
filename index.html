@@ -1872,7 +1872,7 @@ function getAttendanceQrToken(rawValue){
  try{const u=new URL(value,location.href);const token=u.searchParams.get('qr');if(token)return token;}
  catch(e){}
  // 表示用QRはアプリURL?qr=... の形式。URL以外の文字列はトークンとして扱う。
- if(/^[A-Za-z0-9_-]{20,500}$/.test(value))return value;
+ if(/^[A-Za-z0-9_-]{20,1000}\.[A-Za-z0-9_-]{20,200}$/.test(value))return value;
  return '';
 }
 async function handleScannedAttendanceQr(rawValue,scannedAtMs){
@@ -1980,6 +1980,7 @@ async function processAttendanceQrToken(token,scannedAtMs){
 }
 async function processPendingAttendanceQr(){
  const token=new URLSearchParams(location.search).get('qr');
+ // 外部カメラでQRを開いた場合やLINEログインから戻った場合も、URLに残ったQRを処理する。
  if(token&&profile&&getIdentity())await processAttendanceQrToken(token,Date.now());
 }
 
