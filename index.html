@@ -2860,20 +2860,22 @@ function closeInstallGuide(){document.getElementById('installGuide').classList.r
 
 
 <style>
-#legalConsentOverlay{position:fixed;inset:0;z-index:15000;display:none;align-items:center;justify-content:center;padding:12px;background:#111b}
+#legalConsentOverlay{position:fixed;inset:0;z-index:15000;display:none;align-items:center;justify-content:center;box-sizing:border-box;padding:8px;background:rgba(17,17,17,.72)}
 #legalConsentOverlay.open{display:flex}
-#legalConsentOverlay .legal-consent-card{width:min(100%,560px);max-height:94dvh;display:flex;flex-direction:column;gap:12px;overflow:hidden;background:var(--surface,#fff);color:var(--ink,#222);border-radius:18px;padding:16px;box-shadow:0 14px 44px #0005}
-#legalConsentOverlay h2{font-size:20px;text-align:center;margin:0}
-#legalConsentOverlay .legal-consent-intro{font-size:13px;color:var(--muted,#777);text-align:center;margin:0}
-#legalConsentOverlay .legal-consent-section{border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:0;flex:1 1 0}
-#legalConsentOverlay .legal-consent-section h3{font-size:14px;margin:0}
-#legalConsentOverlay .legal-consent-scroll{height:clamp(100px,19dvh,165px);overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;background:var(--surface-2,#f5f5f5);padding:10px;font-size:12px;line-height:1.75;overscroll-behavior:contain}
-#legalConsentOverlay .legal-consent-check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:750}
-#legalConsentOverlay .legal-consent-check input{width:19px;height:19px;accent-color:var(--accent,#d9a72e);flex:none}
-#legalConsentOverlay .legal-consent-check input:disabled{opacity:.45}
-#legalConsentOverlay .legal-consent-submit{width:100%;border:0;border-radius:12px;padding:13px;background:var(--accent,#d9a72e);color:#fff;font-weight:900;font-size:15px}
-#legalConsentOverlay .legal-consent-submit:disabled{opacity:.4;filter:grayscale(.5)}
-@media(max-height:650px){#legalConsentOverlay .legal-consent-card{max-height:98dvh;gap:8px;padding:12px}#legalConsentOverlay .legal-consent-scroll{height:clamp(75px,15dvh,115px)}}
+/* 高さを明示して、flex内の規約欄が押しつぶされないようにする */
+#legalConsentOverlay .legal-consent-card{box-sizing:border-box;width:min(100%,640px);height:min(96dvh,820px);max-height:96dvh;min-height:0;display:flex;flex-direction:column;gap:9px;overflow:hidden;background:#fff;color:#282828;border-radius:18px;padding:16px;box-shadow:0 14px 44px #0005}
+#legalConsentOverlay h2{flex:0 0 auto;font-size:20px;line-height:1.35;text-align:center;margin:0;color:#68460d}
+#legalConsentOverlay .legal-consent-intro{flex:0 0 auto;font-size:13px;line-height:1.5;color:#80632f;text-align:center;margin:0}
+#legalConsentOverlay .legal-consent-section{box-sizing:border-box;border:1px solid #e7c66e;border-radius:12px;padding:9px;display:flex;flex-direction:column;gap:7px;min-height:0;flex:1 1 0;overflow:hidden}
+#legalConsentOverlay .legal-consent-section h3{flex:0 0 auto;font-size:14px;line-height:1.35;margin:0;color:#68460d}
+#legalConsentOverlay .legal-consent-scroll{box-sizing:border-box;display:block;flex:1 1 0;height:0;min-height:72px;width:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;background:#f6f6f4;padding:10px;font-size:13px;line-height:1.75;color:#282828;touch-action:pan-y}
+#legalConsentOverlay .legal-consent-check{box-sizing:border-box;display:flex;align-items:center;gap:9px;flex:0 0 auto;min-height:28px;margin:0;font-size:13px;line-height:1.4;font-weight:750;color:#282828}
+#legalConsentOverlay .legal-consent-check input{width:20px;height:20px;margin:0;accent-color:#b88619;flex:0 0 20px;cursor:pointer}
+#legalConsentOverlay .legal-consent-check input:disabled{opacity:.5;cursor:not-allowed}
+#legalConsentOverlay .legal-consent-submit{box-sizing:border-box;display:block;flex:0 0 auto;width:100%;min-height:48px;border:0;border-radius:12px;padding:12px;background:#b88619;color:#fff;font-weight:900;font-size:15px;cursor:pointer;touch-action:manipulation}
+#legalConsentOverlay .legal-consent-submit:disabled{opacity:.42;filter:grayscale(.45);cursor:not-allowed}
+@media(max-height:650px){#legalConsentOverlay{padding:5px}#legalConsentOverlay .legal-consent-card{height:98dvh;max-height:98dvh;gap:6px;padding:10px;border-radius:14px}#legalConsentOverlay h2{font-size:18px}#legalConsentOverlay .legal-consent-intro{font-size:12px}#legalConsentOverlay .legal-consent-section{padding:7px;gap:5px}#legalConsentOverlay .legal-consent-scroll{min-height:58px;padding:8px;font-size:12px}#legalConsentOverlay .legal-consent-check{font-size:12px;min-height:25px}#legalConsentOverlay .legal-consent-submit{min-height:44px}}
+@media(max-width:380px){#legalConsentOverlay .legal-consent-card{padding:9px}#legalConsentOverlay .legal-consent-section{padding:6px}#legalConsentOverlay .legal-consent-scroll{font-size:11.5px}}
 </style>
 <div id="legalConsentOverlay" role="dialog" aria-modal="true" aria-labelledby="legalConsentTitle">
  <div class="legal-consent-card">
@@ -2907,12 +2909,16 @@ function updateLegalConsentButton(){
 }
 function setupLegalConsentScroll(id,checkId){
  const area=document.getElementById(id),check=document.getElementById(checkId);if(!area||!check)return;
+ if(area.dataset.legalScrollReady==='1')return;
+ area.dataset.legalScrollReady='1';
  const update=()=>{
-  const reached=area.scrollTop+area.clientHeight>=area.scrollHeight-3;
+  // 全文が表示領域に収まる場合は、スクロール不要なので確認可能にする。
+  const reached=area.scrollHeight<=area.clientHeight+2 || area.scrollTop+area.clientHeight>=area.scrollHeight-3;
   if(reached)check.disabled=false;
  };
  area.addEventListener('scroll',update,{passive:true});
- requestAnimationFrame(update);
+ if('ResizeObserver' in window){const observer=new ResizeObserver(update);observer.observe(area);}
+ requestAnimationFrame(()=>requestAnimationFrame(update));
 }
 function openLegalConsent(){
  const overlay=document.getElementById('legalConsentOverlay');if(!overlay)return;
