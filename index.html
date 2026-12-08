@@ -1199,10 +1199,7 @@ const jstClockFormatter=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',h
 function updateJstClock(){const el=$('jstClock');if(!el||document.hidden)return;el.textContent=jstClockFormatter.format(new Date());if(typeof updateMorningPlanTitle==='function')updateMorningPlanTitle()}
 
 function showScreen(id){
- if(id==='home' && typeof requireLegalConsent==='function' && !legalConsentIsAccepted()){
-  requireLegalConsent(()=>showScreen('home'));
-  return;
- }
+ // 同意画面は共通の画面切替では開かず、LINE認証・プロフィール確認が完了した後だけ表示する。
  if(id==='home')refreshNotificationBadge(false);
  if(id==='notifications')loadNotifications();
  if(id==='tree')loadBananaTree();
@@ -1581,7 +1578,8 @@ async function startApp(){
  if(identity){
   const cachedProfile=loadProfile();
   if(cachedProfile){
-   profile=cachedProfile;applyTheme();refreshProfile();showScreen('home');
+   profile=cachedProfile;applyTheme();refreshProfile();
+   requireLegalConsent(()=>showScreen('home'));
    attendanceStatusLoadedFromServer=false;updateAttendanceButton();
    setTimeout(async()=>{
     try{
@@ -1601,7 +1599,7 @@ async function startApp(){
   // 端末にプロフィールがない場合だけ、従来どおりサーバーから取得して表示する。
   try{
    const r=await gasRequest('getProfileFast');
-   if(r.profile){profile=r.profile;persist();applyTheme();refreshProfile();showScreen('home');attendanceStatusLoadedFromServer=false;updateAttendanceButton();setTimeout(()=>syncServerProfile(),30);return;}
+   if(r.profile){profile=r.profile;persist();applyTheme();refreshProfile();requireLegalConsent(()=>showScreen('home'));attendanceStatusLoadedFromServer=false;updateAttendanceButton();setTimeout(()=>syncServerProfile(),30);return;}
    throw new Error('保存済みログイン情報を確認できませんでした。');
   }catch(e){
    renderRegisterIcons();showScreen('login');
@@ -2709,7 +2707,7 @@ async function finishLineAuthentication(result){
   localStorage.setItem(identityKey,JSON.stringify(result.identity));
   pendingLineRegistrationTicket='';
   sessionStorage.removeItem(LINE_REGISTRATION_TICKET_KEY);
-  profile=result.profile;persist();applyTheme();refreshProfile();showScreen('home');
+  profile=result.profile;persist();applyTheme();refreshProfile();requireLegalConsent(()=>showScreen('home'));
   setTimeout(processPendingAttendanceQr,250);
   attendanceStatusLoadedFromServer=false;updateAttendanceButton();
   setTimeout(()=>syncServerProfile(),30);setTimeout(openMorningSetupIfNeeded,250);
