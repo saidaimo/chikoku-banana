@@ -2759,7 +2759,11 @@ async function restoreSavedSession(){
  }
 }
 
-
+// 起動時にLINE認証結果・保存済みセッションを必ず復元する。
+// このHTMLはbody内の通常scriptなので、DOMContentLoadedで画面要素の準備完了後に実行する。
+document.addEventListener('DOMContentLoaded',()=>{
+ restoreSavedSession();
+},{once:true});
 
 // ホーム画面への追加案内（iPhoneは手順案内、対応Androidブラウザは標準プロンプト）
 let deferredInstallPrompt = null;
