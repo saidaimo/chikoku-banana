@@ -1084,8 +1084,20 @@ let developerUnlocked=false;
 const identityKey='chikokuBananaLineIdentity_v1';
 const LINE_CHANNEL_ID='2013068128';
 const LINE_REDIRECT_URI='https://saidaimo.github.io/chikoku-banana/';
-const LINE_OAUTH_PENDING_KEY='chikokuBananaLineOAuthPending_v1';
+const LINE_OAUTH_PENDING_KEY='chikokuBananaLineOAuthPending_v1'; // 旧バージョン互換用
+const LINE_OAUTH_PENDING_PREFIX='chikokuBananaLineOAuthPending_txn_v1_';
 const LINE_REGISTRATION_TICKET_KEY='chikokuBananaLineRegistrationTicket_v1';
+function cleanOldLineOAuthPending(){
+ try{
+  const now=Date.now(),remove=[];
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i);
+   if(!key||!key.startsWith(LINE_OAUTH_PENDING_PREFIX))continue;
+   try{const item=JSON.parse(localStorage.getItem(key)||'null');if(!item||now-Number(item.createdAt||0)>10*60*1000)remove.push(key)}catch(e){remove.push(key)}
+  }
+  remove.forEach(key=>localStorage.removeItem(key));
+ }catch(e){}
+}
 let pendingLineRegistrationTicket='';
 function getIdentity(){try{return JSON.parse(localStorage.getItem(identityKey)||'null')}catch(e){return null}}
 function setLoginMessage(message){const el=document.getElementById('lineLoginMessage')||document.getElementById('loginMessage');if(el)el.textContent=message;}
@@ -2699,7 +2711,9 @@ async function lineSignIn(){
   const verifier=base64UrlFromBytes(crypto.getRandomValues(new Uint8Array(48)));
   const challenge=await createLineCodeChallenge(verifier);
   const pendingQr=new URLSearchParams(location.search).get('qr')||'';
-  localStorage.setItem(LINE_OAUTH_PENDING_KEY,JSON.stringify({state,nonce,verifier,createdAt:Date.now(),qr:pendingQr}));
+  cleanOldLineOAuthPending();
+  // タブごとのログイン情報をstate別に保存し、別タブの開始で上書きされないようにする。
+  localStorage.setItem(LINE_OAUTH_PENDING_PREFIX+state,JSON.stringify({state,nonce,verifier,createdAt:Date.now(),qr:pendingQr}));
   const params=new URLSearchParams({
    response_type:'code',
    client_id:LINE_CHANNEL_ID,
@@ -2743,15 +2757,48 @@ async function handleLineCallback(){
  const oauthError=params.get('error')||'';
  const oauthErrorDescription=params.get('error_description')||'';
  if(!code&&!oauthError)return false;
- const pendingRaw=localStorage.getItem(LINE_OAUTH_PENDING_KEY);
- let pending=null;try{pending=JSON.parse(pendingRaw||'null')}catch(e){}
- localStorage.removeItem(LINE_OAUTH_PENDING_KEY);
- history.replaceState({},document.title,location.pathname+(pending&&pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
- if(oauthError)throw new Error(oauthErrorDescription||'LINEログインがキャンセルされました。');
- if(!pending||!pending.state||returnedState!==pending.state)throw new Error('ログイン確認情報が一致しません。最初からLINEログインしてください。');
- if(Date.now()-Number(pending.createdAt||0)>10*60*1000)throw new Error('ログインの有効時間が過ぎました。もう一度LINEログインしてください。');
- if(!/^[A-Za-z0-9._~-]{43,128}$/.test(String(pending.verifier||''))||!pending.nonce)throw new Error('ログイン確認情報が正しくありません。もう一度LINEログインしてください。');
- if(!code||code.length>4096)throw new Error('LINEから受け取った認可コードが正しくありません。');
+ // callbackのstateと一致する取引情報だけを読む。別タブの情報は消さない。
+ const transactionKey=returnedState?LINE_OAUTH_PENDING_PREFIX+returnedState:'';
+ let pending=null,pendingKey='';
+ if(transactionKey){
+  const raw=localStorage.getItem(transactionKey);
+  try{pending=JSON.parse(raw||'null')}catch(e){}
+  if(pending)pendingKey=transactionKey;
+ }
+ // 旧版HTMLから開始したログインが戻ってきた場合のみ、旧キーを互換利用する。
+ if(!pending){
+  const legacyRaw=localStorage.getItem(LINE_OAUTH_PENDING_KEY);
+  let legacy=null;try{legacy=JSON.parse(legacyRaw||'null')}catch(e){}
+  if(legacy&&legacy.state&&legacy.state===returnedState){pending=legacy;pendingKey=LINE_OAUTH_PENDING_KEY;}
+ }
+ if(oauthError){
+  if(pendingKey)localStorage.removeItem(pendingKey);
+  history.replaceState({},document.title,location.pathname+(pending&&pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
+  throw new Error(oauthErrorDescription||'LINEログインがキャンセルされました。');
+ }
+ if(!pending||!pending.state||returnedState!==pending.state){
+  history.replaceState({},document.title,location.pathname+location.hash);
+  throw new Error('ログイン確認情報が一致しません。最初からLINEログインしてください。');
+ }
+ const pendingAge=Date.now()-Number(pending.createdAt||0);
+ if(!Number.isFinite(pendingAge)||pendingAge<0||pendingAge>10*60*1000){
+  localStorage.removeItem(pendingKey);
+  history.replaceState({},document.title,location.pathname+(pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
+  throw new Error('ログインの有効時間が過ぎました。もう一度LINEログインしてください。');
+ }
+ if(!/^[A-Za-z0-9._~-]{43,128}$/.test(String(pending.verifier||''))||!pending.nonce){
+  localStorage.removeItem(pendingKey);
+  history.replaceState({},document.title,location.pathname+(pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
+  throw new Error('ログイン確認情報が正しくありません。もう一度LINEログインしてください。');
+ }
+ if(!code||code.length>4096){
+  localStorage.removeItem(pendingKey);
+  history.replaceState({},document.title,location.pathname+(pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
+  throw new Error('LINEから受け取った認可コードが正しくありません。');
+ }
+ // 検証済みの1件だけ消費し、URLから認可コード/stateを取り除く。
+ localStorage.removeItem(pendingKey);
+ history.replaceState({},document.title,location.pathname+(pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
  setLineLoginButtonsBusy(true);
  setLoginMessage('LINEアカウントを確認しています…');
  try{
