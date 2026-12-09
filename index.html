@@ -2799,8 +2799,10 @@ async function lineSignIn(){
   const challenge=await createLineCodeChallenge(verifier);
   const pendingQr=new URLSearchParams(location.search).get('qr')||'';
   cleanOldLineOAuthPending();
-  // タブごとのログイン情報をstate別に保存し、別タブの開始で上書きされないようにする。
-  localStorage.setItem(LINE_OAUTH_PENDING_PREFIX+state,JSON.stringify({state,nonce,verifier,createdAt:Date.now(),qr:pendingQr}));
+  // 認証途中の情報をGAS側にも一時保存。スマホでブラウザ保存領域が切り替わっても復元できる。
+  await gasRequest('linePrepare',{state,nonce,codeVerifier:verifier});
+  // localStorageは補助保存。利用できなくてもサーバー側のstateで認証を続行する。
+  try{localStorage.setItem(LINE_OAUTH_PENDING_PREFIX+state,JSON.stringify({state,nonce,verifier,createdAt:Date.now(),qr:pendingQr}));}catch(storageError){console.warn('LINEログイン補助情報の保存を省略:',storageError);}
   const params=new URLSearchParams({
    response_type:'code',
    client_id:LINE_CHANNEL_ID,
@@ -2900,48 +2902,43 @@ async function handleLineCallback(){
  const transactionKey=returnedState?LINE_OAUTH_PENDING_PREFIX+returnedState:'';
  let pending=null,pendingKey='';
  if(transactionKey){
-  const raw=localStorage.getItem(transactionKey);
+  let raw='';try{raw=localStorage.getItem(transactionKey)||'';}catch(storageError){}
   try{pending=JSON.parse(raw||'null')}catch(e){}
   if(pending)pendingKey=transactionKey;
  }
  // 旧版HTMLから開始したログインが戻ってきた場合のみ、旧キーを互換利用する。
  if(!pending){
-  const legacyRaw=localStorage.getItem(LINE_OAUTH_PENDING_KEY);
+  let legacyRaw='';try{legacyRaw=localStorage.getItem(LINE_OAUTH_PENDING_KEY)||'';}catch(storageError){}
   let legacy=null;try{legacy=JSON.parse(legacyRaw||'null')}catch(e){}
   if(legacy&&legacy.state&&legacy.state===returnedState){pending=legacy;pendingKey=LINE_OAUTH_PENDING_KEY;}
  }
+ // localStorageの情報は画面復帰用の補助データとしてのみ扱う。
+ // スマホでLINEアプリ等を経由して保存領域が変わった場合でも、
+ // 本人確認はGAS側に保存したstate・PKCE verifier・nonceで必ず検証する。
+ const localPendingMatches=!!(pending&&pending.state===returnedState);
+ const pendingQr=localPendingMatches?String(pending.qr||''):'';
  if(oauthError){
-  if(pendingKey)localStorage.removeItem(pendingKey);
-  history.replaceState({},document.title,location.pathname+(pending&&pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
+  if(pendingKey)try{localStorage.removeItem(pendingKey);}catch(e){}
+  history.replaceState({},document.title,location.pathname+(pendingQr?'?qr='+encodeURIComponent(pendingQr):'')+location.hash);
   throw new Error(oauthErrorDescription||'LINEログインがキャンセルされました。');
  }
- if(!pending||!pending.state||returnedState!==pending.state){
+ if(!/^[a-f0-9]{64}$/.test(returnedState)){
   history.replaceState({},document.title,location.pathname+location.hash);
-  throw new Error('ログイン確認情報が一致しません。最初からLINEログインしてください。');
+  throw new Error('LINEから受け取ったログイン情報が正しくありません。最初からログインしてください。');
  }
- const pendingAge=Date.now()-Number(pending.createdAt||0);
- if(!Number.isFinite(pendingAge)||pendingAge<0||pendingAge>10*60*1000){
-  localStorage.removeItem(pendingKey);
-  history.replaceState({},document.title,location.pathname+(pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
-  throw new Error('ログインの有効時間が過ぎました。もう一度LINEログインしてください。');
- }
- if(!/^[A-Za-z0-9._~-]{43,128}$/.test(String(pending.verifier||''))||!pending.nonce){
-  localStorage.removeItem(pendingKey);
-  history.replaceState({},document.title,location.pathname+(pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
-  throw new Error('ログイン確認情報が正しくありません。もう一度LINEログインしてください。');
- }
+ // localPendingのstateや時刻だけでは認証を拒否しない。
+ // GASのconsumeLineOAuth_がstate一致・有効期限・一回限りの消費を検証する。
  if(!code||code.length>4096){
-  localStorage.removeItem(pendingKey);
-  history.replaceState({},document.title,location.pathname+(pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
+  try{if(pendingKey)localStorage.removeItem(pendingKey);}catch(e){}
+  history.replaceState({},document.title,location.pathname+location.hash);
   throw new Error('LINEから受け取った認可コードが正しくありません。');
  }
- // 検証済みの1件だけ消費し、URLから認可コード/stateを取り除く。
- localStorage.removeItem(pendingKey);
- history.replaceState({},document.title,location.pathname+(pending.qr?'?qr='+encodeURIComponent(pending.qr):'')+location.hash);
+ try{if(pendingKey)localStorage.removeItem(pendingKey);}catch(e){}
+ history.replaceState({},document.title,location.pathname+(pendingQr?'?qr='+encodeURIComponent(pendingQr):'')+location.hash);
  setLineLoginButtonsBusy(true);
  setLoginMessage('LINEアカウントを確認しています…');
  try{
-  const result=await gasRequestRetry('lineLogin',{code,redirectUri:LINE_REDIRECT_URI,codeVerifier:pending.verifier,nonce:pending.nonce},3);
+  const result=await gasRequest('lineLogin',{code,redirectUri:LINE_REDIRECT_URI,state:returnedState});
   await finishLineAuthentication(result);
  }finally{setLineLoginButtonsBusy(false);}
  return true;
