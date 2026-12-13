@@ -1144,7 +1144,7 @@ window.chikokuFirebase = {
   signIn: async () => {
     try { const result = await signInWithPopup(auth, provider); return result.user; }
     catch(error) {
-      if (["auth/popup-blocked","auth/popup-closed-by-user","auth/cancelled-popup-request"].includes(error.code)) {
+      if (["auth/popup-blocked","auth/popup-closed-by-user","auth/cancelled-popup-request","auth/web-storage-unsupported","auth/operation-not-supported-in-this-environment"].includes(error.code)) {
         await signInWithRedirect(auth, provider); return null;
       }
       throw error;
@@ -2865,7 +2865,7 @@ async function lineSignIn(){
   const pendingQr=new URLSearchParams(location.search).get('qr')||'';
   cleanOldLineOAuthPending();
   // 認証途中の情報をGAS側にも一時保存。スマホでブラウザ保存領域が切り替わっても復元できる。
-  await gasRequest('linePrepare',{state,nonce,codeVerifier:verifier});
+  await gasRequest('linePrepare',{state,nonce,codeVerifier:verifier,channelId:LINE_CHANNEL_ID});
   // localStorageは補助保存。利用できなくてもサーバー側のstateで認証を続行する。
   try{localStorage.setItem(LINE_OAUTH_PENDING_PREFIX+state,JSON.stringify({state,nonce,verifier,createdAt:Date.now(),qr:pendingQr}));}catch(storageError){console.warn('LINEログイン補助情報の保存を省略:',storageError);}
   const params=new URLSearchParams({
@@ -2880,7 +2880,7 @@ async function lineSignIn(){
   });
   location.assign('https://access.line.me/oauth2/v2.1/authorize?'+params.toString());
  }catch(error){
-  setLoginMessage('LINEログインを開始できませんでした：'+(error.message||error));
+  console.error('LINEログイン開始失敗:',error);setLoginMessage('LINEログインを開始できませんでした：'+(error.message||error));
   setLineLoginButtonsBusy(false);openLoginChooser();
  }
 }
@@ -2908,7 +2908,7 @@ async function finishGoogleAuthentication(user){
   }
  }catch(error){
   console.error('Googleログイン確認:',error);
-  setGoogleMessage('Googleログインを確認できませんでした：'+(error.message||error));
+  setGoogleMessage('Googleログインを確認できませんでした：'+(error.code?error.code+' / ':'')+(error.message||error));
   showScreen('start');
  }
 }
@@ -2929,7 +2929,7 @@ async function googleSignIn(){
   if(!window.chikokuFirebase)throw new Error('Googleログイン機能を読み込めませんでした。ページを再読み込みしてください。');
   const user=await window.chikokuFirebase.signIn();
   if(user)await finishGoogleAuthentication(user);
- }catch(error){setGoogleMessage('Googleログインに失敗しました：'+(error.message||error));openLoginChooser();}
+ }catch(error){console.error('Googleログイン失敗:',error);setGoogleMessage('Googleログインに失敗しました：'+(error.code?error.code+' / ':'')+(error.message||error));openLoginChooser();}
  finally{setGoogleLoginButtonsBusy(false);}
 }
 
@@ -3144,62 +3144,81 @@ function closeInstallGuide(){document.getElementById('installGuide').classList.r
 #legalConsentOverlay .legal-consent-check input:disabled{opacity:.5;cursor:not-allowed}
 #legalConsentOverlay .legal-consent-submit{box-sizing:border-box;display:block;flex:0 0 auto;width:100%;min-height:48px;border:0;border-radius:12px;padding:12px;background:#b88619;color:#fff;font-weight:900;font-size:15px;cursor:pointer;touch-action:manipulation}
 #legalConsentOverlay .legal-consent-submit:disabled{opacity:.42;filter:grayscale(.45);cursor:not-allowed}
+#legalConsentOverlay .legal-consent-stage{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;gap:9px}
+#legalConsentOverlay .legal-consent-stage[hidden]{display:none!important}
+#legalConsentOverlay .legal-minor-copy{margin:0;padding:16px;border-radius:10px;background:#f6f6f4;font-size:14px;line-height:1.9;white-space:pre-wrap;overflow:auto;flex:1 1 auto;min-height:0}
+#legalConsentOverlay .legal-consent-back{border:1px solid #c9b98e;background:#fff;color:#68460d;border-radius:10px;min-height:42px;font-weight:800;font-size:14px}
 @media(max-height:650px){#legalConsentOverlay{padding:5px}#legalConsentOverlay .legal-consent-card{height:98dvh;max-height:98dvh;gap:6px;padding:10px;border-radius:14px}#legalConsentOverlay h2{font-size:18px}#legalConsentOverlay .legal-consent-intro{font-size:12px}#legalConsentOverlay .legal-consent-section{padding:7px;gap:5px}#legalConsentOverlay .legal-consent-scroll{min-height:58px;padding:8px;font-size:12px}#legalConsentOverlay .legal-consent-check{font-size:12px;min-height:25px}#legalConsentOverlay .legal-consent-submit{min-height:44px}}
 @media(max-width:380px){#legalConsentOverlay .legal-consent-card{padding:9px}#legalConsentOverlay .legal-consent-section{padding:6px}#legalConsentOverlay .legal-consent-scroll{font-size:11.5px}}
 </style>
 <div id="legalConsentOverlay" role="dialog" aria-modal="true" aria-labelledby="legalConsentTitle">
  <div class="legal-consent-card">
-  <h2 id="legalConsentTitle">ご利用前に確認してください</h2>
-  <p class="legal-consent-intro">利用規約とプライバシーポリシーを最後まで読んでください。</p>
-  <section class="legal-consent-section">
-   <h3>① 利用規約</h3>
-   <div class="legal-consent-scroll" id="legalTermsScroll" tabindex="0"></div>
-   <label class="legal-consent-check"><input id="legalTermsCheck" type="checkbox" disabled>最後まで読みました</label>
-  </section>
-  <section class="legal-consent-section">
-   <h3>② プライバシーポリシー</h3>
-   <div class="legal-consent-scroll" id="legalPrivacyScroll" tabindex="0"></div>
-   <label class="legal-consent-check"><input id="legalPrivacyCheck" type="checkbox" disabled>最後まで読みました</label>
-  </section>
-  <button type="button" class="legal-consent-submit" id="legalConsentSubmit" disabled>同意して使い始める</button>
+  <div id="legalConsentStage1" class="legal-consent-stage">
+   <h2 id="legalConsentTitle">ご利用前に確認してください</h2>
+   <p class="legal-consent-intro">利用規約とプライバシーポリシーを最後まで読んでください。</p>
+   <section class="legal-consent-section">
+    <h3>① 利用規約</h3>
+    <div class="legal-consent-scroll" id="legalTermsScroll" tabindex="0"></div>
+    <label class="legal-consent-check"><input id="legalTermsCheck" type="checkbox" disabled>最後まで読みました</label>
+   </section>
+   <section class="legal-consent-section">
+    <h3>② プライバシーポリシー</h3>
+    <div class="legal-consent-scroll" id="legalPrivacyScroll" tabindex="0"></div>
+    <label class="legal-consent-check"><input id="legalPrivacyCheck" type="checkbox" disabled>最後まで読みました</label>
+   </section>
+   <button type="button" class="legal-consent-submit" id="legalConsentContinue" disabled>同意して続ける</button>
+  </div>
+  <div id="legalConsentStage2" class="legal-consent-stage" hidden>
+   <h2>未成年のサービス利用について</h2>
+   <p class="legal-minor-copy">18歳未満の方は、本サービスの利用にあたり、必ず親権者または法定代理人の同意を得てください。18歳未満の方が本サービスを利用された場合は、親権者等の同意を得ているものとみなします。</p>
+   <button type="button" class="legal-consent-submit" id="legalConsentSubmit">同意して始める</button>
+   <button type="button" class="legal-consent-back" id="legalConsentBack">戻る</button>
+  </div>
  </div>
 </div>
 <script>
 let legalConsentContinuation=null;
+let legalDocumentsLoaded=false;
 function legalConsentStorageKey(){
  const identity=typeof getIdentity==='function'?getIdentity():null;
  const owner=identity?.ownerId||identity?.lineUserId||profile?.id||profile?.code||'unknown';
- return 'chikokuBananaLegalConsent_v4_'+String(owner);
+ return 'chikokuBananaLegalConsent_v5_'+String(owner);
 }
 function legalConsentIsAccepted(){try{return localStorage.getItem(legalConsentStorageKey())==='1'}catch(e){return false}}
 function updateLegalConsentButton(){
- const button=document.getElementById('legalConsentSubmit');
+ const button=document.getElementById('legalConsentContinue');
  const a=document.getElementById('legalTermsCheck'),b=document.getElementById('legalPrivacyCheck');
  if(button)button.disabled=!(a?.checked&&b?.checked);
 }
 function setupLegalConsentScroll(id,checkId){
  const area=document.getElementById(id),check=document.getElementById(checkId);if(!area||!check)return;
- if(area.dataset.legalScrollReady==='1')return;
- area.dataset.legalScrollReady='1';
- const update=()=>{
-  // 全文が表示領域に収まる場合は、スクロール不要なので確認可能にする。
-  const reached=area.scrollHeight<=area.clientHeight+2 || area.scrollTop+area.clientHeight>=area.scrollHeight-3;
-  if(reached)check.disabled=false;
- };
+ if(area.dataset.legalScrollReady==='1')return;area.dataset.legalScrollReady='1';
+ const update=()=>{const reached=area.scrollHeight<=area.clientHeight+2||area.scrollTop+area.clientHeight>=area.scrollHeight-3;if(reached)check.disabled=false;};
  area.addEventListener('scroll',update,{passive:true});
  if('ResizeObserver' in window){const observer=new ResizeObserver(update);observer.observe(area);}
  requestAnimationFrame(()=>requestAnimationFrame(update));
 }
-function openLegalConsent(){
- const overlay=document.getElementById('legalConsentOverlay');if(!overlay)return;
+async function loadLegalDocuments(){
  const termsSource=document.querySelector('#termsModal .terms-content');
  const privacySource=document.querySelector('#privacyPolicyModal .terms-content');
+ const fallback={terms:termsSource?.textContent?.trim()||'',privacy:privacySource?.textContent?.trim()||''};
  const terms=document.getElementById('legalTermsScroll'),privacy=document.getElementById('legalPrivacyScroll');
- if(termsSource&&terms){terms.textContent=termsSource.textContent.trim();terms.scrollTop=0;}
- if(privacySource&&privacy){privacy.textContent=privacySource.textContent.trim();privacy.scrollTop=0;}
+ if(terms)terms.textContent=fallback.terms;if(privacy)privacy.textContent=fallback.privacy;
+ try{
+  const docs=await gasRequest('getLegalDocuments',fallback);
+  if(docs&&docs.terms&&docs.privacy){if(terms)terms.textContent=docs.terms;if(privacy)privacy.textContent=docs.privacy;if(termsSource)termsSource.textContent=docs.terms;if(privacySource)privacySource.textContent=docs.privacy;legalDocumentsLoaded=true;}
+ }catch(error){console.warn('スプレッドシートの規約を取得できません。HTML内の本文を表示します。',error);}
+ if(terms)terms.scrollTop=0;if(privacy)privacy.scrollTop=0;
  ['legalTermsCheck','legalPrivacyCheck'].forEach(id=>{const el=document.getElementById(id);if(el){el.checked=false;el.disabled=true;}});
- updateLegalConsentButton();overlay.classList.add('open');document.body.style.overflow='hidden';
  setupLegalConsentScroll('legalTermsScroll','legalTermsCheck');setupLegalConsentScroll('legalPrivacyScroll','legalPrivacyCheck');
+ requestAnimationFrame(()=>{setupLegalConsentScroll('legalTermsScroll','legalTermsCheck');setupLegalConsentScroll('legalPrivacyScroll','legalPrivacyCheck');});
+ updateLegalConsentButton();
+}
+async function openLegalConsent(){
+ const overlay=document.getElementById('legalConsentOverlay');if(!overlay)return;
+ document.getElementById('legalConsentStage1').hidden=false;document.getElementById('legalConsentStage2').hidden=true;
+ overlay.classList.add('open');document.body.style.overflow='hidden';
+ await loadLegalDocuments();
 }
 function requireLegalConsent(continuation){
  if(legalConsentIsAccepted()){if(typeof continuation==='function')continuation();return;}
@@ -3207,55 +3226,28 @@ function requireLegalConsent(continuation){
  openLegalConsent();
 }
 document.addEventListener('DOMContentLoaded',()=>{
- setupLegalConsentScroll('legalTermsScroll','legalTermsCheck');
- setupLegalConsentScroll('legalPrivacyScroll','legalPrivacyCheck');
+ setupLegalConsentScroll('legalTermsScroll','legalTermsCheck');setupLegalConsentScroll('legalPrivacyScroll','legalPrivacyCheck');
  document.getElementById('legalTermsCheck')?.addEventListener('change',updateLegalConsentButton);
  document.getElementById('legalPrivacyCheck')?.addEventListener('change',updateLegalConsentButton);
- document.getElementById('legalConsentSubmit')?.addEventListener('click',()=>{
+ document.getElementById('legalConsentContinue')?.addEventListener('click',()=>{
   if(!document.getElementById('legalTermsCheck')?.checked||!document.getElementById('legalPrivacyCheck')?.checked)return;
+  document.getElementById('legalConsentStage1').hidden=true;document.getElementById('legalConsentStage2').hidden=false;
+ });
+ document.getElementById('legalConsentBack')?.addEventListener('click',()=>{
+  document.getElementById('legalConsentStage2').hidden=true;document.getElementById('legalConsentStage1').hidden=false;
+ });
+ document.getElementById('legalConsentSubmit')?.addEventListener('click',()=>{
+  if(document.getElementById('legalConsentStage2')?.hidden)return;
   try{localStorage.setItem(legalConsentStorageKey(),'1')}catch(e){alert('同意状態を保存できませんでした。ブラウザの保存設定を確認してください。');return;}
   document.getElementById('legalConsentOverlay')?.classList.remove('open');document.body.style.overflow='';
   const next=legalConsentContinuation;legalConsentContinuation=null;if(next)next();
  });
 });
-function openTerms(){
-  const modal=document.getElementById('termsModal');
-  if(!modal)return;
-  modal.classList.add('open');
-  document.body.style.overflow='hidden';
-  const close=modal.querySelector('.terms-close');
-  if(close)close.focus();
-}
-function closeTerms(){
-  const modal=document.getElementById('termsModal');
-  if(!modal)return;
-  modal.classList.remove('open');
-  document.body.style.overflow='';
-  const trigger=document.querySelector('#start .terms-entry');
-  if(trigger)trigger.focus();
-}
-function openPrivacyPolicy(){
-  const modal=document.getElementById('privacyPolicyModal');
-  if(!modal)return;
-  modal.classList.add('open');
-  document.body.style.overflow='hidden';
-  const close=modal.querySelector('.terms-close');
-  if(close)close.focus();
-}
-function closePrivacyPolicy(){
-  const modal=document.getElementById('privacyPolicyModal');
-  if(!modal)return;
-  modal.classList.remove('open');
-  document.body.style.overflow='';
-  const trigger=document.querySelector('#start .legal-links button:last-child');
-  if(trigger)trigger.focus();
-}
-document.addEventListener('keydown',function(event){
-  if(event.key==='Escape'){
-    closeTerms();
-    closePrivacyPolicy();
-  }
-});
+async function openTerms(){await loadLegalDocuments();const modal=document.getElementById('termsModal');if(!modal)return;modal.classList.add('open');document.body.style.overflow='hidden';const close=modal.querySelector('.terms-close');if(close)close.focus();}
+function closeTerms(){const modal=document.getElementById('termsModal');if(!modal)return;modal.classList.remove('open');document.body.style.overflow='';const trigger=document.querySelector('#start .terms-entry');if(trigger)trigger.focus();}
+async function openPrivacyPolicy(){await loadLegalDocuments();const modal=document.getElementById('privacyPolicyModal');if(!modal)return;modal.classList.add('open');document.body.style.overflow='hidden';const close=modal.querySelector('.terms-close');if(close)close.focus();}
+function closePrivacyPolicy(){const modal=document.getElementById('privacyPolicyModal');if(!modal)return;modal.classList.remove('open');document.body.style.overflow='';const trigger=document.querySelector('#start .legal-links button:last-child');if(trigger)trigger.focus();}
+document.addEventListener('keydown',function(event){if(event.key==='Escape'){closeTerms();closePrivacyPolicy();}});
 </script>
 </body>
 </html>
