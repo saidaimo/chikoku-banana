@@ -2,6 +2,7 @@
 
 メンテナンス中です。しばらくお待ちください。
 <video
+  id="maintenanceVideo"
   controls
   playsinline
   preload="metadata"
@@ -10,3 +11,13 @@
   <source src="./IOXV0842.MP4" type="video/mp4">
   お使いのブラウザは動画再生に対応していません。
 </video>
+
+<script>
+const video = document.getElementById("maintenanceVideo");
+
+video.addEventListener("play", () => {
+  if (!document.fullscreenElement) {
+    video.requestFullscreen?.().catch(() => {});
+  }
+});
+</script>
